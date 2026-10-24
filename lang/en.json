@@ -1,14 +1,6 @@
 {
   "beaversMobilePawn": {
     "settings": {
-      "role": {
-        "name": "This device is",
-        "hint": "Table: the shared screen that shows the map and the paths players drag. Mobile: shows only your character sheet and the move grid, for a tablet or phone. Follow GM assignment: uses the role the GM gave your user, and without one phones of non-GM users become mobiles. Set this only if this device should ignore the GM's assignment.",
-        "auto": "Follow GM assignment",
-        "phone": "Mobile",
-        "table": "Table screen",
-        "off": "Off (normal Foundry)"
-      },
       "padColumns": {
         "name": "Grid columns on the mobile",
         "hint": "The fewest grid cells across the mobile's move grid. The grid also always shows at least 11 rows, on a short screen the cells get smaller so both fit."
@@ -20,7 +12,30 @@
       "stepDelay": {
         "name": "Movement speed (ms per cell)",
         "hint": "How long the token takes per cell when a player confirms a move from their mobile."
+      },
+      "moveMode": {
+        "name": "Movement mode",
+        "hint": "Free: players walk as far as they like. Strict: every character has a number of cells it may walk from the mobile, each cell (also diagonal) counts as one. The GM gets a panel with the cells each character walked, its limit, and buttons to freeze it or let it walk without a limit.",
+        "free": "Free (no limit)",
+        "strict": "Strict (GM controls movement)"
+      },
+      "moveLimit": {
+        "name": "Default movement limit (cells)",
+        "hint": "Strict movement mode: how many cells a character may walk until the GM resets the counters. Can be changed per character in the GM's movement panel."
       }
+    },
+    "pull": "Pull {name}",
+    "movement": {
+      "title": "Movement",
+      "character": "Character",
+      "used": "Moved",
+      "limit": "Limit",
+      "freeze": "Freeze: this character cannot move. Press again to go back to the limit.",
+      "free": "Free: this character moves without a limit. Press again to go back to the limit.",
+      "freezeAll": "Freeze all",
+      "freeAll": "Free all",
+      "resetAll": "Reset",
+      "none": "No player has a character for the mobile."
     },
     "assign": {
       "menuName": "Roles and characters",
@@ -54,7 +69,7 @@
       "tabGrid": "Move",
       "exit": "Exit mobile mode",
       "exitTitle": "Leave mobile mode?",
-      "exitText": "This device switches back to the normal Foundry screen. Closing this browser tab brings mobile mode back.",
+      "exitText": "This device switches back to the normal Foundry screen. Reloading the page brings mobile mode back.",
       "exitStay": "Stay",
       "exitLeave": "Leave",
       "restore": "Mobile mode",
@@ -70,6 +85,7 @@
       "noTable": "The table screen did not answer. Is it connected and set to Table?",
       "paused": "The game is paused. Tap the destination again once it continues, or double-tap to cancel.",
       "blocked": "A wall is in the way, the path was shortened.",
+      "limited": "Out of movement, the path was shortened.",
       "steps": "{steps} cells",
       "stepsDistance": "{steps} cells, {distance} {units}",
       "err": {
@@ -77,6 +93,7 @@
         "no-scene": "The table screen has no scene loaded.",
         "no-square-grid": "Only square grids are supported.",
         "not-owner": "You do not own this character.",
+        "frozen": "The GM has frozen your movement.",
         "bad-path": "The table screen rejected the path.",
         "table-error": "The table screen hit an error, see its browser console."
       },

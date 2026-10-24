@@ -1,11 +1,23 @@
 /* Phone mode: hide all of Foundry, show only #bmp-root, plus Foundry's tooltips for the sheet (they live directly
-   in body, and Foundry's own rules still decide when they are shown). */
+   in body, and Foundry's own rules still decide when they are shown) and Foundry's dialogs: some only ever open
+   for the user who moved the token, which is the phone (e.g. a region asking "change level?" or "teleport?"). */
 body.bmp-phone {
   overflow: hidden;
   background: #0d0f14;
 }
-body.bmp-phone > *:not(#bmp-root, #tooltip, .locked-tooltip) {
+body.bmp-phone > *:not(#bmp-root, #tooltip, .locked-tooltip, .application.dialog) {
   display: none !important;
+}
+/* Above the phone page, centred, and never wider than the phone. Foundry positions windows inline, so !important. */
+body.bmp-phone > .application.dialog {
+  position: fixed !important;
+  z-index: 100002 !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(420px, calc(100vw - 16px)) !important;
+  max-height: calc(100dvh - 16px) !important;
+  margin: 0;
 }
 
 /* One neutral dark palette with a single accent. Everything below uses these tokens. */
@@ -427,4 +439,78 @@ body.bmp-phone .locked-tooltip {
 .bmp-assignments .bmp-none {
   opacity: 0.6;
   font-style: italic;
+}
+
+/* GM movement panel (strict movement mode). Not closable, only switching back to free movement removes it. */
+.bmp-movement .window-header [data-action="close"] {
+  display: none;
+}
+.bmp-movement .window-content {
+  gap: 8px;
+}
+.bmp-movement .bmp-move-global {
+  display: flex;
+  gap: 4px;
+}
+.bmp-movement .bmp-move-global button {
+  flex: 1;
+  white-space: nowrap;
+}
+.bmp-movement .bmp-move-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+}
+.bmp-movement .bmp-move-table th {
+  text-align: left;
+  padding: 2px 4px;
+}
+.bmp-movement .bmp-move-table td {
+  padding: 4px;
+  vertical-align: middle;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+.bmp-movement .bmp-move-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.bmp-movement .bmp-move-name img {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.bmp-movement .bmp-move-used {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.bmp-movement .bmp-move-spent .bmp-move-used {
+  color: #e05a4f;
+  font-weight: 700;
+}
+.bmp-movement .bmp-move-limit {
+  width: 4em;
+}
+.bmp-movement .bmp-move-buttons {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.bmp-movement .bmp-move-buttons button {
+  width: 32px;
+  flex: none;
+}
+.bmp-movement button.bmp-move-freeze.active {
+  background: #3a78c2;
+  color: #fff;
+}
+.bmp-movement button.bmp-move-free.active {
+  background: #3b9a57;
+  color: #fff;
+}
+.bmp-movement tr.bmp-move-frozen .bmp-move-name span {
+  opacity: 0.6;
 }

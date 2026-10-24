@@ -1,5 +1,7 @@
 import { MODULE_ID } from "./core/protocol.js";
 import { exposeApi } from "./extensions/doorExtensions.js";
+import { startMovementControl } from "./gm/MovementPanel.js";
+import { registerPullUser } from "./gm/pullUser.js";
 import { registerSolidDoors } from "./extensions/solidDoors.js";
 import { PhoneApp } from "./phone/PhoneApp.js";
 import { showRestorePill } from "./phone/RestorePill.js";
@@ -18,6 +20,7 @@ import { TableOverlay } from "./table/TableOverlay.js";
 Hooks.once("init", () => {
   registerSettings();
   registerAssignmentsMenu();
+  registerPullUser();
   exposeApi();
 });
 
@@ -48,6 +51,8 @@ Hooks.once("ready", () => {
   if (role === "table") {
     new TableOverlay().start();
   }
+
+  if (game.user.isGM) startMovementControl();
 
   if (role === "phone") {
     // The phone never needs the map. Foundry only reads its "no canvas" client setting at startup,

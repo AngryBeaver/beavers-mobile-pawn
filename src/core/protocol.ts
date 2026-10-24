@@ -22,11 +22,13 @@ export interface PathResultMessage {
   to: string;
   seq: number;
   ok: boolean;
-  /** Reason when ok is false: "no-token" | "no-scene" | "no-square-grid" | "not-owner". */
+  /** Reason when ok is false: "no-token" | "no-scene" | "no-square-grid" | "not-owner" | "frozen". */
   error?: string;
   /** Number of leading cells of the path that are walkable, including the origin. */
   allowed?: number;
   blocked?: boolean;
+  /** Strict movement mode: the path was cut because the character has no cells left. */
+  limited?: boolean;
   sceneId?: string;
   tokenId?: string;
   /** Token document top-left x/y in scene pixels, and pixel size of one grid cell. */
@@ -38,11 +40,14 @@ export interface PathResultMessage {
   units?: string;
 }
 
-/** phone -> table: drop the overlay (cancelled, or the move was committed). */
+/** phone -> table (and GM): drop the overlay (cancelled, or the move was committed). */
 export interface ClearMessage {
   type: "clear";
   userId: string;
   moved: boolean;
+  /** After a move: who walked how many cells. The GM counts them against the character's budget. */
+  actorId?: string;
+  steps?: number;
 }
 
 /** phone -> table: which token of this actor is on the table's scene? Sent when the player starts turning it. */

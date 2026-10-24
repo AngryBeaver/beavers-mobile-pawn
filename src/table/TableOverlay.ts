@@ -19,14 +19,55 @@ import {
   type PathResultMessage,
   type PawnMessage,
 } from "../core/protocol.js";
-import { getSetting, S } from "../settings.js";
+import { entryOf, stepsLeft } from "../core/movement.js";
+import { getAssignments, getMoveBudgets, getMoveLimit, getMoveMode, getSetting, S } from "../settings.js";
 
 const STALE_MS = 20000;
 
-/** The actor's token on the scene, a visible one if there are several. */
-function findToken(scene: any, actorId: string): any {
-  const tokens = scene.tokens.filter((t: any) => t.actorId === actorId);
+/**
+ * The actor's token on the scene and level a table shows, a visible one if there are several. Only the token's level
+ * counts, not its elevation: a character flying above the ground of that level is still on it. v13 has no levels.
+ */
+function findToken(scene: any, actorId: string, levelId: string | null = viewedLevelId()): any {
+  const tokens = scene.tokens.filter((t: any) => t.actorId === actorId && (!levelId || t.level === levelId));
   return tokens.find((t: any) => !t.hidden) ?? tokens[0];
+}
+
+const viewedLevelId = (): string | null => canvas?.level?.id ?? null;
+
+/**
+ * Several table screens may be connected, showing different scenes or levels. Exactly one answers for a character:
+ * a table whose view has the character's token on it. If several do (the character has tokens in several scenes, or
+ * two tables show the same), first the one on the player's scene, then the one showing what the active GM is looking
+ * at, then the lowest user id. When no table shows the token, the first table answers anyway, with the error.
+ * Every table knows every user's viewed scene and level (Foundry syncs them), so they all pick the same one.
+ */
+function isAnsweringTable(actorId: string, playerId: string): boolean {
+  const tables: any[] = game.users
+    .filter((u: any) => u.active && (u.isSelf || getAssignments()[u.id]?.role === "table"))
+    .sort((a: any, b: any) => a.id.localeCompare(b.id));
+  const view = (u: any) =>
+    u.isSelf
+      ? { scene: canvas?.ready ? canvas.scene?.id : null, level: viewedLevelId() }
+      : { scene: u.viewedScene, level: u.viewedLevel ?? null };
+  const shows = (u: any) => {
+    const { scene, level } = view(u);
+    const doc = scene && game.scenes.get(scene);
+    return !!doc && !!findToken(doc, actorId, level);
+  };
+  // A phone has no canvas, so Foundry never sets its viewed scene: then it is where players land, the active scene.
+  const playerScene = game.users.get(playerId)?.viewedScene ?? game.scenes.active?.id;
+  const withPlayer = (u: any) => !!playerScene && view(u).scene === playerScene;
+  const gm = game.users.activeGM;
+  const withGm = (u: any) => !!gm && view(u).scene === gm.viewedScene && view(u).level === (gm.viewedLevel ?? null);
+  const showing = tables.filter(shows);
+  const chosen =
+    showing.find((u) => withPlayer(u) && withGm(u)) ??
+    showing.find(withPlayer) ??
+    showing.find(withGm) ??
+    showing[0] ??
+    tables[0];
+  return !chosen || chosen.isSelf;
 }
 
 /** The token's centre in scene pixels, with elevation. */
@@ -107,10 +148,16 @@ export class TableOverlay {
 
   start() {
     game.socket.on(SOCKET_NAME, (msg: PawnMessage) => {
+      if (msg.type === "clear") return this.onClear(msg);
+      if (msg.type !== "path" && msg.type !== "locate" && msg.type !== "door") return;
+      if (!isAnsweringTable(msg.actorId, msg.userId)) {
+        // another table answers this character; drop a path this one may still show from before
+        if (msg.type === "path") this.remove(msg.userId);
+        return;
+      }
       if (msg.type === "path") this.onPath(msg);
-      else if (msg.type === "clear") this.onClear(msg);
       else if (msg.type === "locate") this.onLocate(msg);
-      else if (msg.type === "door") void this.onDoor(msg);
+      else void this.onDoor(msg);
     });
     Hooks.on("canvasReady", () => this.attach());
     Hooks.on("canvasTearDown", () => this.detach());
@@ -162,6 +209,12 @@ export class TableOverlay {
     const token = findToken(scene, msg.actorId);
     if (!token) return fail("no-token");
 
+    // Strict movement mode: the GM's budget for this character, on top of the walls.
+    const mode = getMoveMode();
+    const budget = entryOf(getMoveBudgets(), msg.actorId, getMoveLimit());
+    if (mode === "strict" && budget.state === "frozen") return fail("frozen");
+    const left = stepsLeft(mode, budget);
+
     const cell: number = scene.grid.size;
     const c0 = tokenCenter(token, cell);
     const centerOf = ([dx, dy]: Cell) => ({ x: c0.x + dx * cell, y: c0.y + dy * cell, elevation: c0.elevation });
@@ -169,7 +222,10 @@ export class TableOverlay {
     const backend = CONFIG.Canvas?.polygonBackends?.move;
     const isBlocked = (a: Cell, b: Cell) =>
       !!backend?.testCollision(centerOf(a), centerOf(b), { type: "move", mode: "any" });
-    const { allowed, blockedAt } = clipPath(path, isBlocked);
+    const clipped = clipPath(path, isBlocked);
+    const limited = stepCount(clipped.allowed) > left;
+    const allowed = limited ? clipped.allowed.slice(0, left + 1) : clipped.allowed;
+    const blockedAt = limited ? null : clipped.blockedAt;
 
     this.draw(msg.userId, path, allowed, centerOf, cell, user, scene);
     this.reply({
@@ -179,6 +235,7 @@ export class TableOverlay {
       ok: true,
       allowed: allowed.length,
       blocked: blockedAt !== null,
+      limited,
       sceneId: scene.id,
       tokenId: token.id,
       originX: token.x,

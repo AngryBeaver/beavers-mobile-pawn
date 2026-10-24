@@ -42,6 +42,18 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
   far as you like, the door follows your finger and shows the angle (or percent for sliding doors). Slide it back to
   almost closed to close it.
 
+- **Movement mode** (GM, Module Settings): *Free* is the normal behaviour, players walk as far as they like.
+  *Strict* gives every character a number of cells it may walk (default limit in the settings), each cell, diagonal
+  too, counts as one. The GM gets a movement panel that can be moved and minimised but not closed: per character the
+  cells moved, its limit (editable), a **freeze** button (cannot move) and a **free** button (no limit). On top,
+  *Freeze all*, *Free all* and *Reset* (sets every counter back to 0). Pressing an active freeze/free again goes back
+  to the limit. A path longer than what is left is cut, the mobile says so. Counting needs a GM to be logged in.
+
+- **Several table screens**: only one answers a mobile. It is a table that shows the scene *and level* the
+  character's token is on (its elevation does not matter, a character flying above the floor of that level counts).
+  If several do, the one on the player's scene wins (a mobile has no map, so that is the active scene), then the
+  one showing what the GM is looking at. If none does, one of them answers with the error.
+
 The mobile never loads the map. It only knows a grid of relative cells, the table screen (which has the walls)
 does the collision check and answers. Everything runs through Foundry's own socket, there is nothing to host. 
 
@@ -60,16 +72,16 @@ The idea originates based on the game sunderfolk
    Every mobile user needs a character and a token of it on the scene.
 
 On the mobile the header shows the character you are playing. Tap it to switch between your characters, sheet and
-grid always follow the chosen one. The **X** top left leaves mobile mode (until you close the tab; a small
-*Mobile mode* button in the normal UI takes you back).
+grid always follow the chosen one. The **X** top left leaves mobile mode until the next reload; a small
+*Mobile mode* button in the normal UI takes you back.
 
 Foundry's "Disable Canvas" setting is shared by every world in a browser. Mobile mode switches it on while the
 mobile page is open and switches it off again when the page closes or reloads (so a mobile page reloads twice). If a
 browser was killed before it could clean up, the next load in a world with this module gives the canvas back. Worlds
 without this module cannot do that, so untick *Disable Canvas* there by hand.
 
-A single device can still be overridden with the client setting *This device is*, or with `?bmp=phone|table|off`
-on the game URL.
+Only the GM decides who is a mobile, a table screen or a normal client (Roles and characters). Players cannot
+override it on their device.
 
 ## Limitations (v0.1)
 

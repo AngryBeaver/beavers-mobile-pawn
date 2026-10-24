@@ -1,14 +1,17 @@
 import { chooseActorIds, normalizeAssignments, type Assignments } from "./core/assignments.js";
+import { MOVE_MODES, normalizeBudgets, type MoveBudgets, type MoveMode } from "./core/movement.js";
 import { MODULE_ID } from "./core/protocol.js";
 
 export const S = {
-  ROLE: "role",
   ASSIGNMENTS: "assignments",
   LAST_ACTOR: "lastActor",
   CANVAS_FLIPPED: "canvasFlipped",
   PAD_COLUMNS: "padColumns",
   MAX_STEPS: "maxSteps",
   STEP_DELAY: "stepDelay",
+  MOVE_MODE: "moveMode",
+  MOVE_LIMIT: "moveLimit",
+  MOVE_BUDGETS: "moveBudgets",
 } as const;
 
 export type Role = "phone" | "table" | "off";
@@ -16,26 +19,12 @@ export type Role = "phone" | "table" | "off";
 /** Fired on every client when the GM saves the role / character assignments. */
 export const HOOK_ASSIGNMENTS = `${MODULE_ID}.assignments`;
 
+/** Fired on every client when the movement mode, the default limit or a character's movement budget changes. */
+export const HOOK_MOVEMENT = `${MODULE_ID}.movement`;
+
 const EXIT_KEY = `${MODULE_ID}.exited`;
 
 export function registerSettings() {
-  game.settings.register(MODULE_ID, S.ROLE, {
-    name: "beaversMobilePawn.settings.role.name",
-    hint: "beaversMobilePawn.settings.role.hint",
-    scope: "client",
-    config: true,
-    type: String,
-    default: "auto",
-    requiresReload: true,
-    // a freshly picked role should apply, not be vetoed by an earlier exit from the phone
-    onChange: () => setExitedPhone(false),
-    choices: {
-      auto: "beaversMobilePawn.settings.role.auto",
-      phone: "beaversMobilePawn.settings.role.phone",
-      table: "beaversMobilePawn.settings.role.table",
-      off: "beaversMobilePawn.settings.role.off",
-    },
-  });
   game.settings.register(MODULE_ID, S.ASSIGNMENTS, {
     scope: "world",
     config: false,
@@ -79,6 +68,37 @@ export function registerSettings() {
     default: 180,
     range: { min: 0, max: 1000, step: 20 },
   });
+  game.settings.register(MODULE_ID, S.MOVE_MODE, {
+    name: "beaversMobilePawn.settings.moveMode.name",
+    hint: "beaversMobilePawn.settings.moveMode.hint",
+    scope: "world",
+    config: true,
+    type: String,
+    default: "free",
+    choices: {
+      free: "beaversMobilePawn.settings.moveMode.free",
+      strict: "beaversMobilePawn.settings.moveMode.strict",
+    },
+    onChange: () => Hooks.callAll(HOOK_MOVEMENT),
+  });
+  game.settings.register(MODULE_ID, S.MOVE_LIMIT, {
+    name: "beaversMobilePawn.settings.moveLimit.name",
+    hint: "beaversMobilePawn.settings.moveLimit.hint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: 6,
+    range: { min: 1, max: 60, step: 1 },
+    onChange: () => Hooks.callAll(HOOK_MOVEMENT),
+  });
+  // Per character: cells walked since the last reset, its limit and whether it is frozen or free. GMs write it.
+  game.settings.register(MODULE_ID, S.MOVE_BUDGETS, {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll(HOOK_MOVEMENT),
+  });
 }
 
 export const getSetting = <T = any>(key: string): T => game.settings.get(MODULE_ID, key) as T;
@@ -96,34 +116,46 @@ export function releaseCanvas(): Promise<unknown> {
   }
 }
 
+export const getMoveMode = (): MoveMode => {
+  const mode = getSetting<string>(S.MOVE_MODE);
+  return (MOVE_MODES as readonly string[]).includes(mode) ? (mode as MoveMode) : "free";
+};
+export const getMoveLimit = (): number => getSetting<number>(S.MOVE_LIMIT);
+export const getMoveBudgets = (): MoveBudgets => normalizeBudgets(getSetting(S.MOVE_BUDGETS), getMoveLimit());
+
 export const getAssignments = (): Assignments => normalizeAssignments(getSetting(S.ASSIGNMENTS));
 
-/** "Exit" on the phone only lasts for this browser tab, closing it brings the phone back. */
+let exited: boolean | undefined;
+
+/**
+ * "Exit" on the phone only lasts for the one page load it reloads into: the mark is read once and removed, so the
+ * next reload is back to what the GM assigned.
+ */
 export const hasExitedPhone = (): boolean => {
-  try {
-    return sessionStorage.getItem(EXIT_KEY) === "1";
-  } catch {
-    return false;
+  if (exited === undefined) {
+    try {
+      exited = sessionStorage.getItem(EXIT_KEY) === "1";
+      sessionStorage.removeItem(EXIT_KEY);
+    } catch {
+      exited = false;
+    }
   }
+  return exited;
 };
-export const setExitedPhone = (exited: boolean) => {
+export const setExitedPhone = () => {
   try {
-    if (exited) sessionStorage.setItem(EXIT_KEY, "1");
-    else sessionStorage.removeItem(EXIT_KEY);
+    sessionStorage.setItem(EXIT_KEY, "1");
   } catch {
-    /* private mode: the exit then only lasts until the reload, which is acceptable */
+    /* private mode: exit then reloads straight back into the phone, the GM's assignment wins anyway */
   }
 };
 
 /**
- * Which part this browser plays. The requested role comes from, strongest first:
- * URL `?bmp=` -> this device's own explicit setting -> what the GM assigned to the user -> guess: small
- * touch screens of non-GM users are phones, everything else stays a normal Foundry client.
+ * Which part this browser plays. Only the GM decides: the role assigned to the user, else (Auto) a guess where
+ * small touch screens of non-GM users are phones and everything else stays a normal Foundry client.
  *
  * A requested "phone" is then vetoed for GMs (the phone UI cannot run the game, and a GM stuck in it has
- * no way back to the settings) and when the user pressed exit on the phone earlier in this tab. The
- * exit-memory only ever vetoes "phone": an explicit Table/Off still wins, and changing the device role
- * clears it, so picking Phone again takes effect.
+ * no way back to the settings) and for the one page load after the user pressed exit on the phone.
  */
 export function resolveRole(): Role {
   const role = requestedRole();
@@ -133,13 +165,6 @@ export function resolveRole(): Role {
 }
 
 function requestedRole(): Role {
-  const param = new URLSearchParams(location.search).get("bmp");
-  if (param === "phone" || param === "table" || param === "off") {
-    if (param === "phone") setExitedPhone(false);
-    return param;
-  }
-  const device = getSetting<string>(S.ROLE);
-  if (device === "phone" || device === "table" || device === "off") return device;
   const assigned = getAssignments()[game.user.id]?.role;
   if (assigned === "phone" || assigned === "table" || assigned === "off") return assigned;
   if (game.user.isGM) return "off";

@@ -50,6 +50,22 @@ const t = (key: string, data?: Record<string, unknown>) =>
     ? game.i18n.format(`beaversMobilePawn.phone.${key}`, data)
     : game.i18n.localize(`beaversMobilePawn.phone.${key}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * v14 builds a region's polygon tree lazily through `polygonTree`, but parts of the movement code (level changes
+ * and teleports after a region's "move in") read the cached field directly. On a client with a canvas, drawing the
+ * region fills it; the phone has none, so the level change crashed. Reading the getter once fills the cache. Shape or
+ * grid changes clear it again, so this runs before every move.
+ */
+function warmRegions(scene: any) {
+  for (const region of scene?.regions ?? []) {
+    try {
+      void region.polygonTree;
+    } catch (e) {
+      console.warn(`${MODULE_ID} | could not prepare region ${region.id}`, e);
+    }
+  }
+}
 const esc = (s: unknown) =>
   String(s ?? "").replace(
     /[&<>"']/g,
@@ -299,14 +315,14 @@ export class PhoneApp {
     panel.querySelector(".bmp-leave")!.addEventListener("click", () => void this.exit());
   }
 
-  /** Back to the normal Foundry client: switch the canvas back on (phone mode had it off) and reload without phone mode. */
+  /**
+   * Back to the normal Foundry client: switch the canvas back on (phone mode had it off) and reload without phone
+   * mode. Only for that one page load, the next reload is a phone again.
+   */
   private async exit() {
     if (this.state !== "idle") this.cancel();
-    setExitedPhone(true);
+    setExitedPhone();
     await releaseCanvas();
-    const url = new URL(location.href);
-    url.searchParams.delete("bmp"); // ?bmp=phone would switch straight back
-    history.replaceState(null, "", url);
     location.reload();
   }
 
@@ -763,7 +779,8 @@ export class PhoneApp {
     } else if (this.state === "pending" && msg.seq >= this.finalSeq) {
       const key = msg.distance ? "stepsDistance" : "steps";
       const info = t(key, { steps: (msg.allowed ?? 1) - 1, distance: msg.distance, units: msg.units ?? "" });
-      const text = msg.blocked ? `${t("blocked")} ${info}` : info;
+      const cut = msg.limited ? `${t("limited")} ` : msg.blocked ? `${t("blocked")} ` : "";
+      const text = `${cut}${info}`;
       this.setStatus(`${text} ${t((msg.allowed ?? 0) > 1 ? "confirmHint" : "cancelHint")}`);
     }
     this.draw();
@@ -800,16 +817,17 @@ export class PhoneApp {
     if (game.paused && !game.user.isGM) return this.setStatus(t("paused"));
 
     this.state = "moving"; // ignore touches until the walk is done
+    warmRegions(token.parent);
     const walk = this.tablePath().slice(0, r.allowed);
     const way = toWaypoints(walk);
     const delay = getSetting<number>(S.STEP_DELAY);
     const at = (c: Cell) => ({ x: r.originX! + c[0] * r.cell!, y: r.originY! + c[1] * r.cell! });
+    let steps = stepCount(walk);
     try {
       if (typeof token.move === "function") {
         // v14: one movement along all waypoints. The promise resolves when the animation on this client is done,
         // and this client has no canvas, so never wait longer than the walk should take.
-        const cells = stepCount(walk);
-        await Promise.race([token.move(way.slice(1).map(at)), sleep(cells * delay + 2000)]);
+        await Promise.race([token.move(way.slice(1).map(at)), sleep(steps * delay + 2000)]);
       } else {
         // v13: no movement API, chain plain updates segment by segment.
         for (let i = 1; i < way.length; i++) {
@@ -820,8 +838,9 @@ export class PhoneApp {
       }
     } catch (e) {
       console.error(`${MODULE_ID} | move failed`, e);
+      steps = 0;
     }
-    game.socket.emit(SOCKET_NAME, { type: "clear", userId: game.user.id, moved: true });
+    game.socket.emit(SOCKET_NAME, { type: "clear", userId: game.user.id, moved: true, actorId: this.actor.id, steps });
     this.reset();
   }
 
