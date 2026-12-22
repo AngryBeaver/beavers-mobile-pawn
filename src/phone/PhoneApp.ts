@@ -1,3 +1,11 @@
+import {
+  actionsToPad,
+  nextPick,
+  sanitizeActions,
+  type ActionDir,
+  type ActionTarget,
+  type TokenAction,
+} from "../core/actions.js";
 import { pickActor } from "../core/assignments.js";
 import {
   aroundToPad,
@@ -12,6 +20,7 @@ import { extendPathToward, ORIGIN, sanitizePath, stepCount, toWaypoints, type Ce
 import {
   MODULE_ID,
   SOCKET_NAME,
+  type ActionsMessage,
   type DoorMessage,
   type DoorResultMessage,
   type LocatedMessage,
@@ -129,6 +138,9 @@ export class PhoneApp {
   private icons = new Map<string, HTMLImageElement>();
   private doorGrab?: { pointer: Point; amount: number; moved: boolean }; // where a press on the armed door started
   private dragAmount?: number; // how far the dragged door would open, while doorDrag has moved
+  private locateSeq = 0;
+  private actions: ActionDir[] = []; // tokens next to the character with actions, pad orientation, see onActions
+  private running = false; // an action on a token was started, waiting for crafting
 
   start_() {
     this.minCols = getSetting<number>(S.PAD_COLUMNS);
@@ -139,6 +151,7 @@ export class PhoneApp {
       if (msg.type === "result" && msg.to === game.user.id) this.onResult(msg);
       else if (msg.type === "located" && msg.to === game.user.id) this.onLocated(msg);
       else if (msg.type === "doorResult" && msg.to === game.user.id) this.onDoorResult(msg);
+      else if (msg.type === "actions" && msg.to === game.user.id) this.onActions(msg);
     });
     // The phone has the scene's data without a canvas: keep a shown door in step when someone else uses it.
     Hooks.on("updateWall", (wall: any) => {
@@ -399,6 +412,11 @@ export class PhoneApp {
     const cell = this.cellAt(e);
     if (this.state === "armed" && this.hoverDir && sameCell(cell, this.neighbour(this.hoverDir))) {
       this.downCell = undefined; // decided on release: a tap, or the end of a door drag
+      const targets = this.hoveredTargets();
+      if (!this.hovered() && targets) {
+        this.disarm();
+        return this.openActions(targets);
+      }
       return this.grabDoor(e);
     }
     // Anywhere else: the door and arrow go, and this touch counts as a fresh one (e.g. the first of a double tap).
@@ -423,8 +441,9 @@ export class PhoneApp {
     this.seat = currentSeat();
     this.turnAngle = undefined;
     this.around = [];
+    this.actions = [];
     this.hoverDir = undefined;
-    const msg = { type: "locate", userId: game.user.id, actorId: this.actor.id };
+    const msg = { type: "locate", userId: game.user.id, actorId: this.actor.id, seq: ++this.locateSeq };
     game.socket.emit(SOCKET_NAME, msg);
     this.draw();
   }
@@ -501,7 +520,7 @@ export class PhoneApp {
     if (next && this.hoverDir && sameCell(next, this.hoverDir)) return;
     if (!next && !this.hoverDir) return;
     this.hoverDir = next;
-    if (this.hovered()) navigator.vibrate?.(10);
+    if (this.hovered() || this.hoveredTargets()) navigator.vibrate?.(10);
   }
 
   /** The door extension that moves the hovered door, if any, with its description of it. */
@@ -659,6 +678,111 @@ export class PhoneApp {
     return img.complete && img.naturalWidth ? img : undefined;
   }
 
+  // ------------------------------------------------------------ actions
+
+  /** The tokens next to the character and what crafting lets it do on them. Only for the press that asked. */
+  private onActions(msg: ActionsMessage) {
+    if (msg.actorId !== this.actor?.id || msg.seq !== this.locateSeq) return;
+    if (this.state !== "turning" && this.state !== "armed") return;
+    if (msg.error === "observer") this.setStatus(t("actions.observer", { name: this.actor.name }));
+    this.actions = actionsToPad(sanitizeActions(msg.dirs), this.seat);
+    if (this.hoveredTargets()) navigator.vibrate?.(10);
+    this.draw();
+  }
+
+  /** The tokens with actions on the neighbour the finger is on. A door in that direction comes first. */
+  private hoveredTargets(): ActionTarget[] | undefined {
+    const d = this.hoverDir;
+    return d && this.actions.find((a) => sameCell(a.dir, d))?.targets;
+  }
+
+  /** Crafting's API, when Beaver's Crafting runs. */
+  private crafting(): any {
+    const api = (game as any)["beavers-crafting"];
+    return typeof api?.craft === "function" ? api : undefined;
+  }
+
+  /** The list of what can be done on the tokens in one neighbour cell, one button per action. */
+  private openActions(targets: ActionTarget[]) {
+    const html = targets
+      .map(
+        (
+          target,
+          ti,
+        ) => `<h2 class="bmp-target"><img class="bmp-avatar" src="${esc(target.img)}" alt="">${esc(target.name)}</h2>
+        <div class="bmp-list">${target.actions
+          .map(
+            (
+              a,
+              ai,
+            ) => `<button type="button" class="bmp-item bmp-action" data-t="${ti}" data-a="${ai}" ${a.startable ? "" : "disabled"}>
+              <img class="bmp-avatar" src="${esc(a.img)}" alt="">
+              <span class="bmp-action-text"><span>${esc(a.name)}</span>
+              <small>${esc(a.startable ? a.check || t("actions.noCheck") : t("actions.notHere"))}</small></span>
+              ${a.startable ? '<i class="fa-solid fa-bolt"></i>' : ""}</button>`,
+          )
+          .join("")}</div>`,
+      )
+      .join("");
+    const panel = this.openDrawer(html);
+    panel.querySelectorAll<HTMLElement>(".bmp-action").forEach((b) =>
+      b.addEventListener("click", () => {
+        const target = targets[Number(b.dataset.t)];
+        const action = target?.actions[Number(b.dataset.a)];
+        if (action?.startable) this.pickAndRun(target, action, {});
+      }),
+    );
+  }
+
+  /** One check step with alternatives after the other gets a button per check, then the action starts. */
+  private pickAndRun(target: ActionTarget, action: TokenAction, picked: Record<number, number>) {
+    const step = nextPick(action.picks, picked);
+    if (!step) return void this.runAction(target, action, picked);
+    const buttons = step.options
+      .map(
+        (o) => `<button type="button" class="bmp-item bmp-action" data-i="${o.index}">
+          <span class="bmp-action-text"><span>${esc(o.check)}</span></span><i class="fa-solid fa-dice-d20"></i></button>`,
+      )
+      .join("");
+    const panel = this
+      .openDrawer(`<h2 class="bmp-target"><img class="bmp-avatar" src="${esc(action.img)}" alt="">${esc(action.name)}</h2>
+      <p>${esc(t("actions.pick"))}</p><div class="bmp-list">${buttons}</div>`);
+    panel
+      .querySelectorAll<HTMLElement>(".bmp-action")
+      .forEach((b) =>
+        b.addEventListener("click", () =>
+          this.pickAndRun(target, action, { ...picked, [step.step]: Number(b.dataset.i) }),
+        ),
+      );
+  }
+
+  /**
+   * Starts the action on this mobile: the player owns the character, so crafting takes and gives here. The game
+   * system rolls the checks (its roll dialog shows on the mobile), crafting posts its card to the chat as always.
+   */
+  private async runAction(target: ActionTarget, action: TokenAction, checkPicks: Record<number, number>) {
+    const api = this.crafting();
+    if (!api || this.running) return;
+    this.running = true;
+    const head = `<h2 class="bmp-target"><img class="bmp-avatar" src="${esc(action.img)}" alt="">${esc(action.name)}</h2>`;
+    this.openDrawer(`${head}<p>${esc(t("actions.working", { name: target.name }))}</p>`);
+    let body: string;
+    try {
+      const picks = Object.keys(checkPicks).length ? { checkPicks } : {};
+      const result = await api.craft(this.actor.uuid, action.recipeUuid, { token: target.tokenUuid, ...picks });
+      body = resultHtml(result);
+    } catch (e) {
+      console.error(`${MODULE_ID} | could not start ${action.name}`, e);
+      body = `<p class="bmp-bad">${esc(t("actions.error", { error: String((e as Error)?.message ?? e) }))}</p>`;
+    } finally {
+      this.running = false;
+    }
+    const panel = this.openDrawer(
+      `${head}${body}<div class="bmp-row"><button type="button" class="bmp-stay">${esc(t("actions.ok"))}</button></div>`,
+    );
+    panel.querySelector(".bmp-stay")!.addEventListener("click", () => this.closeDrawer());
+  }
+
   /** Second touch of the double tap: the finger stays down and draws the path from here. */
   private startDrag(e: PointerEvent, cell: Cell) {
     this.canvasEl.setPointerCapture(e.pointerId);
@@ -706,8 +830,8 @@ export class PhoneApp {
   /** A touch that did not draw: on the destination it moves, anywhere else it may be the first half of a double tap. */
   private onTap(e: PointerEvent, cancelled: boolean) {
     if (this.state === "turning") {
-      // Released over a door: door and arrow stay until the next tap, on the door it is used.
-      if (!cancelled && this.hovered()) {
+      // Released over a door or a token with actions: they and the arrow stay until the next tap, on them it is used.
+      if (!cancelled && (this.hovered() || this.hoveredTargets())) {
         this.state = "armed";
         return this.draw();
       }
@@ -884,6 +1008,7 @@ export class PhoneApp {
       ctx.globalAlpha = 0.35 * alpha;
       ctx.fillStyle = accent;
       ctx.fillRect(tx * c + 1, ty * c + 1, c - 1, c - 1);
+      this.drawMarkers(css, alpha);
       this.drawAround(css, accent, alpha);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = accent;
@@ -949,6 +1074,76 @@ export class PhoneApp {
     ctx.stroke();
   }
 
+  /** An image (a token's art), loaded once; undefined until it is ready. */
+  private image(src: string): HTMLImageElement | undefined {
+    if (!src) return undefined;
+    let img = this.icons.get(src);
+    if (!img) {
+      img = new Image();
+      img.onload = () => this.draw();
+      img.src = src;
+      this.icons.set(src, img);
+    }
+    return img.complete && img.naturalWidth ? img : undefined;
+  }
+
+  /**
+   * A marker on every neighbour cell with a token the character can do something on (e.g. a body to search): a gold
+   * ring with the token's art. The one the finger is on is filled and named. A door in that direction comes first.
+   */
+  private drawMarkers(css: CSSStyleDeclaration, alpha: number) {
+    const { ctx, cellPx: c } = this;
+    const gold = css.getPropertyValue("--bmp-gold").trim() || "#f2c14e";
+    for (const a of this.actions) {
+      if (this.around.some((d) => sameCell(d.dir, a.dir))) continue;
+      const [nx, ny] = this.neighbour(a.dir);
+      const hovered = !!this.hoverDir && sameCell(this.hoverDir, a.dir);
+      const [cx, cy] = [(nx + 0.5) * c, (ny + 0.5) * c];
+      const r = c * 0.4;
+      ctx.globalAlpha = (hovered ? 0.5 : 0.2) * alpha;
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      const img = this.image(a.targets[0].img);
+      if (img) {
+        ctx.save();
+        ctx.globalAlpha = (hovered ? 1 : 0.7) * alpha;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(img, cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
+        ctx.restore();
+      }
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = hovered ? Math.max(3, c / 10) : 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      if (hovered) this.drawLabel(a.targets.map((tg) => tg.name).join(", "), nx, ny, alpha);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** A short text above (or below, at the top edge) a pad cell. */
+  private drawLabel(text: string, nx: number, ny: number, alpha: number) {
+    const { ctx, cellPx: c } = this;
+    ctx.font = `600 ${Math.max(12, Math.round(c * 0.32))}px sans-serif`;
+    const w = ctx.measureText(text).width + 12;
+    const h = Math.max(18, c * 0.5);
+    const lx = Math.min(Math.max(2, nx * c + c / 2 - w / 2), this.cols * c - w - 2);
+    const ly = ny * c > h + 4 ? ny * c - h - 4 : (ny + 1) * c + 4;
+    ctx.globalAlpha = 0.9 * alpha;
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.roundRect(lx, ly, w, h, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, lx + 6, ly + h / 2);
+  }
+
   /**
    * The door toward the neighbour the finger points at: its line where it really is (not snapped to the grid),
    * and Foundry's door icon in that neighbour cell. Plain walls are never shown.
@@ -1006,21 +1201,7 @@ export class PhoneApp {
     if (icon) ctx.drawImage(icon, x + size * 0.1, y + size * 0.1, size * 0.8, size * 0.8);
 
     const text = fx?.text ?? view.label;
-    if (text) {
-      ctx.font = `600 ${Math.max(12, Math.round(c * 0.32))}px sans-serif`;
-      const w = ctx.measureText(text).width + 12;
-      const h = Math.max(18, c * 0.5);
-      const lx = Math.min(Math.max(2, nx * c + c / 2 - w / 2), this.cols * c - w - 2);
-      const ly = ny * c > h + 4 ? ny * c - h - 4 : (ny + 1) * c + 4;
-      ctx.globalAlpha = 0.9 * alpha;
-      ctx.fillStyle = "#000";
-      ctx.beginPath();
-      ctx.roundRect(lx, ly, w, h, 6);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, lx + 6, ly + h / 2);
-    }
+    if (text) this.drawLabel(text, nx, ny, alpha);
   }
 
   /**
@@ -1045,6 +1226,38 @@ export class PhoneApp {
       return plain;
     }
   }
+}
+
+/** What an action on a token gave, from crafting's answer: the things received, or why not. */
+function resultHtml(result: any): string {
+  const text = (html: unknown) =>
+    (new DOMParser().parseFromString(String(html ?? ""), "text/html").body.textContent ?? "").trim();
+  const reasons: string[] = (result?.refused?.reasons ?? []).map(text).filter(Boolean);
+  if (result?.refused)
+    return `<p class="bmp-bad">${esc(t("actions.refused"))}</p>${reasons.map((r) => `<p>${esc(r)}</p>`).join("")}`;
+  const crafting = result?.crafting;
+  const notes = (crafting?.notes ?? [])
+    .map(text)
+    .filter(Boolean)
+    .map((n: string) => `<p>${esc(n)}</p>`)
+    .join("");
+  if (crafting?.status === "failed") {
+    const why = crafting.failure?.message ? `<p>${esc(text(crafting.failure.message))}</p>` : "";
+    return `<p class="bmp-bad">${esc(t("actions.failed"))}</p>${why}${notes}`;
+  }
+  if (crafting?.status === "running") return `<p>${esc(t("actions.started"))}</p>${notes}`;
+  const given = (crafting?.ledger ?? []).filter(
+    (e: any) => e.op === "give" && e.state === "done" && e.kind !== "actor",
+  );
+  const items = given
+    .map(
+      (e: any) =>
+        `<div>${e.img ? `<img class="bmp-avatar" src="${esc(e.img)}" alt="">` : '<i class="bmp-avatar fa-solid fa-coins"></i>'}<span>${e.qty > 1 ? `${e.qty} × ` : ""}${esc(e.name)}</span></div>`,
+    )
+    .join("");
+  return items
+    ? `<p class="bmp-good">${esc(t("actions.found"))}</p><div class="bmp-loot">${items}</div>${notes}`
+    : `<p>${esc(t("actions.nothing"))}</p>${notes}`;
 }
 
 /** The user colour as CSS: a Color object (v12+), a hex string or a number, depending on the Foundry version. */

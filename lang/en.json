@@ -109,6 +109,20 @@
         "no-door": "Not a door any more",
         "gm-error": "The GM could not do it"
       },
+      "actions": {
+        "noCheck": "No check",
+        "notHere": "Needs the crafting window on a computer",
+        "pick": "Which check do you roll?",
+        "working": "{name}...",
+        "found": "Found",
+        "nothing": "Nothing found.",
+        "failed": "It did not work.",
+        "refused": "It cannot start now.",
+        "started": "Started. It goes on in the crafting window.",
+        "error": "It went wrong: {error}",
+        "ok": "OK",
+        "observer": "The table screen needs Observer permission on {name} to show what it can do on the tokens next to it."
+      },
       "reloading": "Switching this device to mobile mode..."
     }
   }

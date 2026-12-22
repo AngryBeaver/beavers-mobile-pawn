@@ -1,0 +1,55 @@
+# Changelog
+
+## 1.2.0
+### Bodies and other tokens next to your character (with Beaver's Crafting 5.5.1)
+<img src="media/phone-marker.png" width="160"> <img src="media/phone-list.png" width="160">
+<img src="media/phone-pick.png" width="160"> <img src="media/phone-result.png" width="160">
+
+- while turning, every cell next to yours with a token your character can do something on (token context recipes,
+  e.g. Search the Body, Skin or Take Trophies of Beaver's Looting) gets a gold ring with the token's picture; sliding
+  onto it shows its name
+- release there, then tap it: a list of what you can do, each with the check it rolls, a bolt when it starts from the
+  mobile. Recipes that need the crafting window (not *at once*, something to choose or missing) are greyed out
+- a check to choose (Survival or Medicine): one button per check first, the picked one is rolled
+- Foundry rolls the checks: the game system's roll dialog (dnd5e: advantage, normal, disadvantage) shows on the
+  mobile. Afterwards the mobile shows what was found, or that it did not work; crafting posts its card to the chat
+- a door in the same direction comes first
+- the table screen asks Beaver's Crafting what the character can do. It needs **Observer** permission on the player
+  characters (it needs it anyway to show what their tokens see); without it the mobile says so. Without Beaver's
+  Crafting nothing changes
+- module.json recommends Beaver's Crafting (5.5.1), Beaver's Looting and Beaver's Solid Doors
+
+### Pictures
+- the README shows the mobile and the table screen: the character choice, the sheet, a path, a door of Beaver's
+  Solid Doors peeked open, looting a body; the same pictures are on the Foundry package page (module.json `media`)
+- `pnpm readme:foundry`: the README as HTML for the description on foundryvtt.com, copied to the clipboard
+
+### Fixes
+- the character choice: tall character pictures stuck out of their rows (Foundry's button height), the rows fit them
+  now
+
+## 1.1.0
+- **Movement mode** (GM, Module Settings): *Free* as before, or *Strict*: every character has a number of cells it may
+  walk (default limit in the settings, each cell, diagonal too, counts as one). The GM gets a movement panel: per
+  character the cells moved, its limit (editable), **freeze** and **free** (no limit); on top *Freeze all*,
+  *Free all* and *Reset*. A path longer than what is left is cut, the mobile says so
+- **Several table screens**: only one answers a mobile, the one that shows the scene and level the character's token
+  is on (then the player's scene, then what the GM looks at)
+- **Pull a single user** (GM): the scene bar's menu has "Pull <user>" next to "Pull Everyone", e.g. to send one
+  table screen to another scene or level without moving the players
+- only the GM decides who is a mobile, a table screen or a normal client; the **X** on the mobile leaves mobile mode
+  until the next reload, a *Mobile mode* button in the normal UI goes back
+
+## 1.0.1
+- release workflow, README
+
+## 1.0.0
+- the character sheet on the mobile (read-only), the grid page to walk the token: double-tap your cell, keep the
+  finger down and draw the path; the table screen draws it in your user colour with the distance, cut at walls; tap
+  the destination to walk there
+- turn the token by pressing and sliding away from your cell
+- doors next to your character: open and close them from the mobile; with Beaver's Solid Doors press a door and slide
+  to open it just as far as you like
+- seats: up on the mobile means away from the player, wherever they sit at the table
+- roles and characters per user (GM): mobile, table screen or normal Foundry, and which characters a mobile can pick
+- a paused game stops movement and doors from the mobile, turning still works

@@ -11,6 +11,7 @@ import { describeDoor } from "../extensions/doorExtensions.js";
 import { clipPath, sanitizePath, stepCount, type Cell, type Path } from "../core/path.js";
 import {
   SOCKET_NAME,
+  type ActionsMessage,
   type ClearMessage,
   type DoorMessage,
   type DoorResultMessage,
@@ -20,9 +21,20 @@ import {
   type PawnMessage,
 } from "../core/protocol.js";
 import { entryOf, stepsLeft } from "../core/movement.js";
+import {
+  toTokenAction,
+  tokensAround,
+  type ActionDir,
+  type ActionTarget,
+  type CraftingAction,
+} from "../core/actions.js";
 import { getAssignments, getMoveBudgets, getMoveLimit, getMoveMode, getSetting, S } from "../settings.js";
 
 const STALE_MS = 20000;
+
+/** Crafting draws a check as html (icons per game system); the phone shows it as text. DOMParser loads nothing. */
+const htmlToText = (html: string) =>
+  (new DOMParser().parseFromString(html ?? "", "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim();
 
 /**
  * The actor's token on the scene and level a table shows, a visible one if there are several. Only the token's level
@@ -270,6 +282,58 @@ export class TableOverlay {
       tokenId: token?.id,
       around,
     });
+    if (token) void this.sendActions(msg, scene, token);
+  }
+
+  /**
+   * What the character can do on the tokens next to it, asked from Beaver's Crafting (token context, 5.5.1). Crafting
+   * needs the canvas (reach, walls) and must read the character: the table user needs Observer on it, which it needs
+   * anyway to show what the character sees. Without crafting nothing is sent, the phone simply shows no markers.
+   */
+  private async sendActions(msg: LocateMessage, scene: any, token: any) {
+    const api = (game as any)["beavers-crafting"];
+    if (typeof api?.tokenActions !== "function") return;
+    const send = (r: Partial<ActionsMessage>) =>
+      game.socket.emit(SOCKET_NAME, {
+        type: "actions",
+        to: msg.userId,
+        actorId: msg.actorId,
+        seq: msg.seq,
+        dirs: [],
+        ...r,
+      });
+    try {
+      const cell: number = scene.grid.size;
+      const others: { doc: any; x: number; y: number; w: number; h: number }[] = scene.tokens
+        .filter((t: any) => t !== token && !t.hidden && t.actor && (!token.level || t.level === token.level))
+        .map((t: any) => ({ doc: t, x: t.x, y: t.y, w: t.width * cell, h: t.height * cell }));
+      const around = tokensAround(tokenCenter(token, cell), cell, others);
+      if (!around.length) return send({});
+      const actor = game.actors.get(msg.actorId);
+      if (!actor?.testUserPermission(game.user, "OBSERVER")) return send({ error: "observer" });
+      const asked = new Map<string, ActionTarget | undefined>();
+      const target = async (doc: any) => {
+        if (!asked.has(doc.uuid)) {
+          const actions = ((await api.tokenActions(doc.uuid, actor.uuid)) as CraftingAction[]).map((a) =>
+            toTokenAction(a, htmlToText),
+          );
+          asked.set(
+            doc.uuid,
+            actions.length ? { tokenUuid: doc.uuid, name: doc.name, img: doc.texture?.src ?? "", actions } : undefined,
+          );
+        }
+        return asked.get(doc.uuid);
+      };
+      const dirs: ActionDir[] = [];
+      for (const { dir, tokens } of around) {
+        const targets = (await Promise.all(tokens.map((t) => target(t.doc)))).filter((t): t is ActionTarget => !!t);
+        if (targets.length) dirs.push({ dir, targets });
+      }
+      send({ dirs });
+    } catch (e) {
+      console.error("beavers-mobile-pawn | table could not ask crafting for the token actions", e);
+      send({});
+    }
   }
 
   private async onDoor(msg: DoorMessage) {

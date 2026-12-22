@@ -1,3 +1,4 @@
+import type { ActionDir } from "./actions.js";
 import type { AroundDir } from "./doors.js";
 import type { Path } from "./path.js";
 
@@ -55,6 +56,8 @@ export interface LocateMessage {
   type: "locate";
   userId: string;
   actorId: string;
+  /** Increases with every press; the actions answer echoes it. */
+  seq?: number;
 }
 
 /** table -> phone: answer to LocateMessage. */
@@ -94,5 +97,26 @@ export interface DoorResultMessage {
   error?: string;
 }
 
+/**
+ * table -> phone, after "located": what the character can do on the tokens next to it (Beaver's Crafting's token
+ * context, e.g. search or skin a body). Sent separately because asking crafting takes longer than the door scan.
+ */
+export interface ActionsMessage {
+  type: "actions";
+  to: string;
+  actorId: string;
+  seq?: number;
+  dirs: ActionDir[];
+  /** "observer": the table user cannot read the character (needs Observer permission), so it cannot ask crafting. */
+  error?: string;
+}
+
 export type PawnMessage =
-  PathMessage | PathResultMessage | ClearMessage | LocateMessage | LocatedMessage | DoorMessage | DoorResultMessage;
+  | PathMessage
+  | PathResultMessage
+  | ClearMessage
+  | LocateMessage
+  | LocatedMessage
+  | DoorMessage
+  | DoorResultMessage
+  | ActionsMessage;

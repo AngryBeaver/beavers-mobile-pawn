@@ -56,13 +56,31 @@ jobs:
       - name: Build release zip
         run: pnpm release
 
+      # The release text: this version's section of CHANGELOG.md ("## 1.2.0" up to the next "## "), its pictures
+      # from the repository at this tag (relative paths do not work in a release), and a link to the whole changelog.
+      - name: Release notes from the changelog
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          RAW_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ steps.version.outputs.tag }}/
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.num }}
+        run: |
+          awk -v v="## $VERSION" '$0 == v { found = 1; next } found && /^## / { exit } found' CHANGELOG.md \
+            | sed -E "s#(src=\"|\]\()media/#\1${RAW_URL}media/#g" > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "CHANGELOG.md has no section \"## $VERSION\""
+            exit 1
+          fi
+          printf '\n[Changelog](%s/blob/%s/CHANGELOG.md#%s)\n' "$REPO_URL" "$TAG" "${VERSION//./}" >> release-notes.md
+          cat release-notes.md
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
           make_latest: true
-          generate_release_notes: true
+          body_path: release-notes.md
           files: |
             package/beavers-mobile-pawn.zip
             package/module.json
@@ -84,7 +102,7 @@ jobs:
             --slurpfile m package/module.json \
             --arg version "$VERSION" \
             --arg manifest "$REPO_URL/releases/download/$TAG/module.json" \
-            --arg notes "$REPO_URL/releases/tag/$TAG" \
+            --arg notes "$REPO_URL/blob/$TAG/CHANGELOG.md#${VERSION//./}" \
             '{
               id: $m[0].id,
               release: {

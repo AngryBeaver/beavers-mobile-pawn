@@ -1,15 +1,17 @@
 /* Phone mode: hide all of Foundry, show only #bmp-root, plus Foundry's tooltips for the sheet (they live directly
    in body, and Foundry's own rules still decide when they are shown) and Foundry's dialogs: some only ever open
-   for the user who moved the token, which is the phone (e.g. a region asking "change level?" or "teleport?"). */
+   for the user who moved the token, which is the phone (e.g. a region asking "change level?" or "teleport?"), and a
+   game system's roll dialog (dnd5e: <dialog class="application roll-configuration">) when an action on a body rolls. */
 body.bmp-phone {
   overflow: hidden;
   background: #0d0f14;
 }
-body.bmp-phone > *:not(#bmp-root, #tooltip, .locked-tooltip, .application.dialog) {
+body.bmp-phone > *:not(#bmp-root, #tooltip, .locked-tooltip, .application.dialog, dialog.application) {
   display: none !important;
 }
 /* Above the phone page, centred, and never wider than the phone. Foundry positions windows inline, so !important. */
-body.bmp-phone > .application.dialog {
+body.bmp-phone > .application.dialog,
+body.bmp-phone > dialog.application {
   position: fixed !important;
   z-index: 100002 !important;
   left: 50% !important;
@@ -33,6 +35,8 @@ body.bmp-phone > .application.dialog {
   --bmp-bad: #ff6b6b;
   --bmp-grid: #1c212c;
   --bmp-door: #7b7bff;
+  /* something to do on a token next to the character (Beaver's Crafting), and a good result */
+  --bmp-gold: #f2c14e;
   position: fixed;
   inset: 0;
   z-index: 100000;
@@ -326,6 +330,9 @@ body.bmp-phone .locked-tooltip {
   gap: 6px;
 }
 #bmp-root .bmp-item {
+  /* Foundry gives buttons a fixed height, lower than the avatar */
+  height: auto;
+  min-height: 52px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -372,6 +379,74 @@ body.bmp-phone .locked-tooltip {
 #bmp-root .bmp-row .bmp-leave {
   background: var(--bmp-bad);
   color: #2a0a0a;
+}
+
+/* ---- actions on a token next to the character (Beaver's Crafting), and what they gave ---- */
+#bmp-root .bmp-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#bmp-root .bmp-target + .bmp-list {
+  margin-bottom: 16px;
+}
+#bmp-root .bmp-action {
+  min-height: 56px;
+}
+#bmp-root .bmp-action .bmp-action-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+#bmp-root .bmp-action small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--bmp-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+#bmp-root .bmp-action .fa-bolt {
+  color: var(--bmp-gold);
+}
+#bmp-root .bmp-action:disabled {
+  opacity: 0.5;
+}
+#bmp-root .bmp-panel .bmp-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border: 0;
+  border-radius: 10px;
+}
+#bmp-root .bmp-loot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+#bmp-root .bmp-loot i.bmp-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--bmp-surface-2);
+  color: var(--bmp-gold);
+  font-size: 20px;
+}
+#bmp-root .bmp-loot div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--bmp-fg);
+  font-weight: 600;
+}
+#bmp-root .bmp-panel p.bmp-good {
+  color: var(--bmp-gold);
+  font-weight: 600;
+}
+#bmp-root .bmp-panel p.bmp-bad {
+  color: var(--bmp-bad);
 }
 
 /* ---- back door in the normal UI after leaving phone mode ---- */

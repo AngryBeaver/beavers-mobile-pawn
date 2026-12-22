@@ -10,7 +10,8 @@ For **in-person game nights**: play old-school D&D around one table, with a few 
   sheets are too wide for a phone screen use a tablet or see [Beaver's Mobile](https://github.com/AngryBeaver/beavers-mobile)
 - Instead of miniatures and map tiles there is a **screen on the table** (a TV laid flat, or a monitor) showing the
   map in Foundry VTT.
-- Your mobile device is the **gamepad for your character**: walk it, turn it, open doors.
+- Your mobile device is the **gamepad for your character**: walk it, turn it, open doors, search and loot the bodies
+  next to it.
 
 Everything else stays at the table on purpose: you roll real dice, the GM runs initiative, and you talk to each other
 instead of clicking buttons. The module only replaces the parts of paper and map.
@@ -20,6 +21,29 @@ instead of clicking buttons. The module only replaces the parts of paper and map
 https://github.com/user-attachments/assets/69368796-1dac-4ca5-a993-665a99b16b50
 ### Moving the token on the table screen:
 https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
+### Your character on the mobile (the Starter Heroes of the dnd5e SRD, the sheet of Beaver's Mobile):
+
+| Choose your character | Its sheet, read-only |
+|---|---|
+| <img src="media/phone-characters.png" width="200"> | <img src="media/phone-sheet.png" width="200"> |
+
+### A path, on the mobile and on the table screen:
+
+| Draw the path on the mobile | The table screen shows it, with the distance |
+|---|---|
+| <img src="media/phone-path.png" width="200"> | <img src="media/table-path.png" width="400"> |
+
+### A double door, peeked open (with Beaver's Solid Doors):
+
+| Slide toward the door: it shows where it stands | Press it and slide: open it just a crack, 25° to peek | The table screen: through the gap only a slice of the next room |
+|---|---|---|
+| <img src="media/phone-door.png" width="200"> | <img src="media/phone-door-drag.png" width="200"> | <img src="media/table-door.png" width="320"> |
+
+### Looting a body from the mobile (with Beaver's Crafting and Beaver's Looting):
+
+| Press your cell: gold rings on the bodies next to you | Release on one, tap it: what you can do | A check to choose: one button each | The game system's roll dialog | What was found |
+|---|---|---|---|---|
+| <img src="media/phone-marker.png" width="160"> | <img src="media/phone-list.png" width="160"> | <img src="media/phone-pick.png" width="160"> | <img src="media/phone-roll.png" width="160"> | <img src="media/phone-result.png" width="160"> |
 
 ## How it works
 
@@ -41,6 +65,15 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
   shows the door where it stands. Tap opens it all the way or closes it; press the door and slide to open it just as
   far as you like, the door follows your finger and shows the angle (or percent for sliding doors). Slide it back to
   almost closed to close it.
+- **Bodies and other tokens next to you** (with [Beaver's Crafting](https://github.com/AngryBeaver/beavers-crafting)
+  5.5.1, e.g. the recipes of [Beaver's Looting](https://github.com/AngryBeaver/beavers-looting)): while turning, every
+  cell next to yours with a token your character can do something on gets a gold ring with the token's picture.
+  Slide onto it (its name shows), release, then tap it: a list of what you can do, e.g. *Search the Body*, *Skin*,
+  *Take Trophies*, each with the check it rolls. Tap one and it starts. Where you choose the check (*Survival* or
+  *Medicine*), one button per check comes first. These checks are rolled by Foundry, not with real dice: the game
+  system's roll dialog shows on the mobile if it has one. Afterwards the mobile shows what was found, and crafting
+  posts its card to the chat as always. Recipes that need the crafting window (not *at once*, or something to choose
+  or missing) are listed greyed out. A door in the same direction comes first.
 
 - **Movement mode** (GM, Module Settings): *Free* is the normal behaviour, players walk as far as they like.
   *Strict* gives every character a number of cells it may walk (default limit in the settings), each cell, diagonal
@@ -67,7 +100,9 @@ The idea originates based on the game sunderfolk
    *Mobile* role), and which characters that user can use on the mobile. Empty means every character the user owns.
    Only owned characters can be moved, so grant ownership in the actor's permissions.
 3. **Table screen**: give the user you log in with on the shared display the role *Table screen* and have the scene
-   you play on displayed there.
+   you play on displayed there. Give that user **Observer** permission on the player characters: it needs it to show
+   what their tokens see, and to ask Beaver's Crafting what a character can do on the tokens next to it. Without it
+   the mobile says so when the character stands next to a token.
 4. **Mobiles**: the first time, the module switches Foundry's client setting "Disable Canvas" on and reloads once.
    Every mobile user needs a character and a token of it on the scene.
 

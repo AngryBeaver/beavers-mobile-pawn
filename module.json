@@ -19,6 +19,73 @@
   ],
   "esmodules": "{{sources}}",
   "styles": "{{css}}",
+  "media": [
+    {
+      "type": "cover",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/table-path.png",
+      "caption": "The table screen shows the path drawn on the mobile"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-path.png",
+      "caption": "Draw the path on the mobile"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/table-path.png",
+      "caption": "The table screen shows the path, with the distance"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-characters.png",
+      "caption": "Choose your character"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-sheet.png",
+      "caption": "The character sheet on the mobile"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-door.png",
+      "caption": "A double door next to the character (Beaver's Solid Doors)"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-door-drag.png",
+      "caption": "Slide to open it just a crack: a 25° peek"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/table-door.png",
+      "caption": "The table screen: through the gap only a slice of the next room"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-marker.png",
+      "caption": "Bodies next to the character (Beaver's Crafting, Beaver's Looting)"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-list.png",
+      "caption": "What the character can do on the body"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-pick.png",
+      "caption": "A check to choose: one button each"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-roll.png",
+      "caption": "The game system rolls the check on the mobile"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-result.png",
+      "caption": "What was found"
+    }
+  ],
   "url": "https://github.com/AngryBeaver/beavers-mobile-pawn",
   "manifest": "https://github.com/AngryBeaver/beavers-mobile-pawn/releases/latest/download/module.json",
   "download": "https://github.com/AngryBeaver/beavers-mobile-pawn/releases/latest/download/beavers-mobile-pawn.zip",
@@ -29,6 +96,25 @@
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/beavers-mobile/releases/latest/download/module.json",
         "reason": "dnd5e: a character sheet laid out for a phone's width, Mobile Pawn shows it on the mobile."
+      },
+      {
+        "id": "beavers-crafting",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-crafting/releases/latest/download/module.json",
+        "compatibility": { "minimum": "5.5.1" },
+        "reason": "5.5.1: search, skin or loot the bodies next to your character from the mobile (token context recipes, e.g. Beaver's Looting)."
+      },
+      {
+        "id": "beavers-looting",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-looting/releases/latest/download/module.json",
+        "reason": "Search, skin, butcher or take trophies from the bodies next to your character, from the mobile."
+      },
+      {
+        "id": "beavers-solid-doors",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-solid-doors/releases/latest/download/module.json",
+        "reason": "Doors that swing or slide by any amount: on the mobile, press a door and slide to open it just as far as you like, e.g. a crack to peek."
       }
     ]
   },
