@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.0
+### Hit points and hit dice from the mobile (dnd5e)
+<img src="media/phone-hp.png" width="160">
+
+- double-tap the hit points bar, keep the finger down on the second tap and slide sideways: right adds, left
+  subtracts, one point per step. A bubble above the bar shows what it will be, the bar and its numbers follow; let go
+  to keep it, back to 0 or a cancelled touch changes nothing
+- taking hit points takes the temporary ones first (as dnd5e's damage), never below 0: "−7 → 7 / 9 (temp −5)";
+  adding heals up to the maximum and leaves the temporary ones alone
+- the same on the temporary hit points field sets them
+- the same on the hit dice spends or regains them, the largest die first (several classes): only the count, nothing
+  is rolled, the dice stay at the table
+- the mobile saves it itself (the player owns the character), the table screen is not needed. A single tap still shows
+  the info; a sheet scroll can no longer start on these bars
+
 ## 1.4.0
 ### Several things on one cell
 <img src="media/phone-fan.png" width="160">

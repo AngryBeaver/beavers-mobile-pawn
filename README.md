@@ -23,9 +23,9 @@ https://github.com/user-attachments/assets/69368796-1dac-4ca5-a993-665a99b16b50
 https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 ### Your character on the mobile (the Starter Heroes of the dnd5e SRD, the sheet of Beaver's Mobile):
 
-| Choose your character | Its sheet, read-only | Tap an item: its card, here with the sockets of Beaver's Imbued Gear |
-|---|---|---|
-| <img src="media/phone-characters.png" width="200"> | <img src="media/phone-sheet.png" width="200"> | <img src="media/phone-tip.png" width="200"> |
+| Choose your character | Its sheet, read-only | Tap an item: its card, here with the sockets of Beaver's Imbued Gear | Double-tap the hit points and slide: 7 damage, the temporary ones first |
+|---|---|---|---|
+| <img src="media/phone-characters.png" width="200"> | <img src="media/phone-sheet.png" width="200"> | <img src="media/phone-tip.png" width="200"> | <img src="media/phone-hp.png" width="200"> |
 
 ### A path, on the mobile and on the table screen:
 
@@ -51,12 +51,19 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 
 ## How it works
 
-- **Mobile device**: you only see your character sheet (read-only). **Tap** something on it to see its info (its
+- **Mobile device**: you only see your character sheet (read-only, but for the hit points, see below). **Tap** something on it to see its info (its
   tooltip): an item's card shows docked above the tabs, nothing is used or changed. Only one at a time; tap it again,
   the card or anywhere else to close it, scrolling or another tab closes it too. A tap anywhere on an item's row shows the item's card; an item without one gets
   a card from its picture, name and description. With [Beaver's Imbued Gear](https://github.com/AngryBeaver/beavers-imbued-gear)
-  the card also lists the item's sockets. Swipe sideways to a grid. Double-tap the grid where your
-  character is and keep your finger down on the second tap, then drag: you see the path you draw.
+  the card also lists the item's sockets.
+- **Hit points and hit dice** (dnd5e): the only things you change on the sheet. Double-tap the bar and keep your
+  finger down on the second tap, then slide sideways: right adds, left subtracts, one point per step. A bubble shows
+  what it will be, e.g. *−7 → 7 / 9 (temp −5)*; let go to keep it, slide back to 0 to change nothing. Taking hit
+  points takes the temporary ones first, adding heals up to the maximum. The same on the temporary hit points field
+  sets them, and on the hit dice spends or regains them (the largest die first): only the count, nothing is rolled,
+  your dice stay at the table. A sheet scroll cannot start on these bars.
+- **Move**: swipe sideways to a grid. Double-tap the grid where your character is and keep your finger down on the
+  second tap, then drag: you see the path you draw.
 - **Table screen**: a second Foundry login on the shared display shows the map and highlights the path your
   character would walk, in your user colour, with the distance.
 - **Walls**: if the path would go through a wall it is cut at the wall, on the table *and* on your mobile.

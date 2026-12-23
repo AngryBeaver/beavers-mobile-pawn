@@ -123,6 +123,12 @@
         "ok": "OK",
         "observer": "The table screen needs Observer permission on {name} to show what it can do on the tokens next to it."
       },
+      "slide": {
+        "hp": "{delta} → {value} / {max}",
+        "fromTemp": "(temp {n})",
+        "temp": "Temp HP {delta} → {value}",
+        "hd": "{dice} → {value} / {max}"
+      },
       "fan": {
         "door": "Door"
       },

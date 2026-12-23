@@ -31,6 +31,7 @@ import {
 } from "../core/protocol.js";
 import { angleToTable, toTable, type Seat } from "../core/seat.js";
 import { getAssignments, getSetting, phoneActorIds, releaseCanvas, S, setExitedPhone } from "../settings.js";
+import { SheetSliders } from "./SheetSliders.js";
 import { SheetTips } from "./SheetTips.js";
 import { keepScreenOn } from "./wakeLock.js";
 
@@ -231,6 +232,13 @@ export class PhoneApp {
     // Elements with a tooltip take touches (css): a tap shows their info (SheetTips). Swallow everything that would
     // act on them before the sheet's own listeners see it: the sheet stays read-only, only the tabs work.
     this.tips = new SheetTips(this.sheetPage, this.root.querySelector(".bmp-tabs")!, () => this.actor);
+    // Hit points and hit dice: double-tap the bar and slide. Before the listeners below, so it can swallow the click
+    // that ends a slide.
+    new SheetSliders(
+      this.sheetPage,
+      () => this.actor,
+      () => this.tips.close(true),
+    );
     for (const type of ["click", "dblclick", "auxclick", "contextmenu", "pointerdown", "mousedown", "dragstart"]) {
       this.sheetPage.addEventListener(
         type,

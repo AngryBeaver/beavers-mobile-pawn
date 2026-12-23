@@ -52,6 +52,11 @@
     },
     {
       "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-hp.png",
+      "caption": "Double-tap the hit points and slide: 7 damage, the temporary ones first"
+    },
+    {
+      "type": "screenshot",
       "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-door.png",
       "caption": "A double door next to the character (Beaver's Solid Doors)"
     },

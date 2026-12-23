@@ -210,6 +210,30 @@ body.bmp-phone > dialog.application {
   pointer-events: auto !important;
   -webkit-touch-callout: none; /* no iOS long-press menu while holding for the tooltip */
 }
+/* Bars that change by double-tap and slide (SheetSliders): they take touches, and the browser must not pan the
+   page from them, or the sideways slide would switch to the Move page. A scroll starting on a bar does not scroll. */
+#bmp-root.bmp-system-dnd5e .bmp-sheet-page :is(.progress.hit-points, .meter.hit-points .tmp, .meter.hit-dice) {
+  pointer-events: auto !important;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#bmp-root .bmp-sheet-page .bmp-sliding {
+  outline: 2px solid var(--bmp-gold, #f2c14e);
+  outline-offset: 2px;
+}
+/* What a slide would do, above the bar. */
+#bmp-root .bmp-slide-bubble {
+  position: fixed;
+  z-index: 100002;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #000;
+  color: #fff;
+  font: 700 18px/1.2 sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
 /* Foundry's tooltips (z-index 9999) would open behind the phone page (100000), and can be wider than the phone. */
 body.bmp-phone #tooltip,
 body.bmp-phone .locked-tooltip {
