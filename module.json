@@ -47,6 +47,11 @@
     },
     {
       "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-tip.png",
+      "caption": "Tap an item: its card, with the sockets of Beaver's Imbued Gear"
+    },
+    {
+      "type": "screenshot",
       "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-door.png",
       "caption": "A double door next to the character (Beaver's Solid Doors)"
     },

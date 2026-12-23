@@ -203,11 +203,10 @@ body.bmp-phone > dialog.application {
 #bmp-root .bmp-sheet-page nav.tabs * {
   pointer-events: auto !important;
 }
-/* Hover tooltips: an element with a Foundry tooltip takes touches again, so pressing it fires the pointerenter
-   Foundry's TooltipManager waits for (the tooltip shows after ~0.5 s of holding, and hides after release).
-   Its children stay inert, so the press always lands on the tooltipped element itself. Taps on it are still
-   swallowed, by PhoneApp (capture listeners on the sheet page), so nothing on the sheet can be clicked. */
-#bmp-root .bmp-sheet-page :is([data-tooltip], [data-tooltip-html], [data-tooltip-text]) {
+/* Tooltips: an element with a Foundry tooltip takes touches again, so a tap shows its info (SheetTips). Its
+   children stay inert, so the tap always lands on the tooltipped element itself. The tap is still swallowed, by
+   PhoneApp (capture listeners on the sheet page), so nothing on the sheet can be clicked. */
+#bmp-root .bmp-sheet-page :is([data-tooltip], [data-tooltip-html], [data-tooltip-text], [data-item-id]) {
   pointer-events: auto !important;
   -webkit-touch-callout: none; /* no iOS long-press menu while holding for the tooltip */
 }
@@ -216,6 +215,164 @@ body.bmp-phone #tooltip,
 body.bmp-phone .locked-tooltip {
   z-index: 100001 !important;
   max-width: calc(100vw - 16px) !important;
+}
+/* A tapped element's info (SheetTips): Foundry's tooltip docked as a card above the tab bar, as wide as the phone,
+   scrolling inside when long. Foundry and systems position it inline, so !important. A tap on it closes it. */
+body.bmp-phone.bmp-tip-open #tooltip {
+  position: fixed !important;
+  inset: auto 8px var(--bmp-tip-bottom, 84px) 8px !important;
+  width: auto !important;
+  max-width: none !important;
+  max-height: 45dvh !important;
+  margin: 0 !important;
+  transform: none !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  pointer-events: auto !important;
+  padding: 12px 36px 12px 14px !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55) !important;
+  text-align: left;
+}
+/* in: slides up and fades in; out (SheetTips adds bmp-tip-out): slides down and fades out. "translate", as the
+   transform is overridden above. */
+body.bmp-phone.bmp-tip-open #tooltip.active {
+  animation: bmp-tip-in 0.18s ease-out;
+}
+body.bmp-phone.bmp-tip-open #tooltip.bmp-tip-out {
+  animation: bmp-tip-out 0.16s ease-in forwards;
+  pointer-events: none !important;
+}
+@keyframes bmp-tip-in {
+  from {
+    translate: 0 24px;
+    opacity: 0;
+  }
+}
+@keyframes bmp-tip-out {
+  to {
+    translate: 0 24px;
+    opacity: 0;
+  }
+}
+/* the hint that a tap closes it */
+body.bmp-phone.bmp-tip-open #tooltip::after {
+  content: "\2715";
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  opacity: 0.6;
+  font-size: 14px;
+  line-height: 1;
+}
+/* a computer's hint (dnd5e: "Middle-click to lock"): nothing to do on a mobile */
+body.bmp-phone.bmp-tip-open #tooltip :is(.control-hint, .lock-hint) {
+  display: none !important;
+}
+/* An item's card (dnd5e's, or one built from the item alike; SheetTips builds the head row): name and kind on the
+   left of the head row, money and weight on its right; below it the picture on the left with the description next to
+   it, starting level with the picture and flowing under it when long; the badges always under the picture. */
+body.bmp-phone.bmp-tip-open #tooltip section.content.bmp-shaped {
+  display: block !important;
+  text-align: left !important;
+}
+/* the head row: name and kind left, money and weight right */
+body.bmp-phone.bmp-tip-open #tooltip .bmp-shaped > .bmp-tip-head {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  margin: 0 0 10px !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-tip-head > .name {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  min-width: 0;
+  text-align: left !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-tip-head > .name .title {
+  font-size: 18px;
+  font-weight: 700;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-shaped > .header {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-shaped > .header .top {
+  display: contents !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-shaped > .header .top img {
+  float: left !important;
+  width: 64px !important;
+  height: 64px !important;
+  margin: 0 12px 6px 0 !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-tip-head > .bottom {
+  display: flex !important;
+  flex: none !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-shaped > .description {
+  display: block !important;
+  margin: 0 !important;
+  text-align: left !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-shaped > :is(.pills, .bmp-tip-extra) {
+  clear: both !important;
+}
+body.bmp-phone.bmp-tip-open #tooltip .bmp-shaped > .pills {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  margin: 8px 0 0 !important;
+  padding: 0 !important;
+}
+/* Beaver's Imbued Gear: the item's sockets, its rings with what each one says */
+body.bmp-phone #tooltip .bmp-tip-sockets {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  text-align: left;
+}
+body.bmp-phone #tooltip .bmp-tip-sockets h4 {
+  margin: 0 0 6px;
+  border: 0;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.8;
+}
+body.bmp-phone #tooltip .bmp-tip-sockets ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body.bmp-phone #tooltip .bmp-tip-sockets li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+body.bmp-phone #tooltip .bmp-tip-sockets li > :first-child {
+  flex: none;
+  pointer-events: none;
+}
+/* the element whose info is shown */
+#bmp-root .bmp-sheet-page .bmp-tip-source {
+  outline: 2px solid var(--bmp-accent) !important;
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 #bmp-root .bmp-note {
@@ -309,6 +466,23 @@ body.bmp-phone .locked-tooltip {
 @keyframes bmp-rise {
   from {
     transform: translateY(24px);
+    opacity: 0;
+  }
+}
+/* the character picker: drops down over the whole top, the header too */
+#bmp-root .bmp-drawer.bmp-top {
+  align-items: flex-start;
+}
+#bmp-root .bmp-drawer.bmp-top .bmp-panel {
+  padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+  border-radius: 0 0 24px 24px;
+  border-top: 0;
+  border-bottom: 1px solid var(--bmp-line);
+  animation: bmp-drop 0.18s ease-out;
+}
+@keyframes bmp-drop {
+  from {
+    transform: translateY(-24px);
     opacity: 0;
   }
 }

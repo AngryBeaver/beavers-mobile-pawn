@@ -30,6 +30,7 @@ import {
 } from "../core/protocol.js";
 import { angleToTable, toTable, type Seat } from "../core/seat.js";
 import { getAssignments, getSetting, phoneActorIds, releaseCanvas, S, setExitedPhone } from "../settings.js";
+import { SheetTips } from "./SheetTips.js";
 import { keepScreenOn } from "./wakeLock.js";
 
 const SEND_INTERVAL_MS = 60;
@@ -106,6 +107,7 @@ export class PhoneApp {
   private canvasEl!: HTMLCanvasElement;
   private ctx!: CanvasRenderingContext2D;
   private status!: HTMLElement;
+  private tips!: SheetTips;
 
   private minCols = 9; // the "grid columns" setting: never fewer across
   private cols = 9;
@@ -162,7 +164,10 @@ export class PhoneApp {
     });
     // The sheet renders itself into a Foundry window, move it into our page as soon as it exists.
     const onRender = (app: any) => {
-      if (this.actor && app === this.actor.sheet) this.adoptSheet();
+      if (!this.actor || app !== this.actor.sheet) return;
+      // the sheet drew itself again (something changed): an open info would show what was, and its row is gone
+      this.tips.close();
+      this.adoptSheet();
     };
     Hooks.on("renderActorSheet", onRender);
     Hooks.on("renderApplicationV2", onRender);
@@ -217,13 +222,19 @@ export class PhoneApp {
 
     this.pages = this.root.querySelector(".bmp-pages")!;
     this.sheetPage = this.root.querySelector(".bmp-sheet-page")!;
-    // Elements with a tooltip take touches (css) so the tooltip can show on a press. Swallow everything that
-    // would act on them before the sheet's own listeners see it: the sheet stays read-only, only the tabs work.
+    // Elements with a tooltip take touches (css): a tap shows their info (SheetTips). Swallow everything that would
+    // act on them before the sheet's own listeners see it: the sheet stays read-only, only the tabs work.
+    this.tips = new SheetTips(this.sheetPage, this.root.querySelector(".bmp-tabs")!, () => this.actor);
     for (const type of ["click", "dblclick", "auxclick", "contextmenu", "pointerdown", "mousedown", "dragstart"]) {
       this.sheetPage.addEventListener(
         type,
         (e) => {
-          if ((e.target as Element | null)?.closest?.("nav.tabs")) return;
+          const target = e.target as Element | null;
+          if (target?.closest?.("nav.tabs")) {
+            if (type === "click") this.tips.close();
+            return;
+          }
+          if (type === "click") this.tips.tap(target);
           e.stopPropagation();
           // pointerdown only has to stay away from the sheet's handlers; for the rest also cancel the browser's own
           // reaction (mousedown: focusing an input, which would pop up the keyboard; contextmenu: the long-press menu)
@@ -249,6 +260,7 @@ export class PhoneApp {
     );
     this.pages.addEventListener("scroll", () => {
       const page = Math.round(this.pages.scrollLeft / Math.max(1, this.pages.clientWidth));
+      if (page !== 0) this.tips.close(true);
       tabs.forEach((b, i) => b.classList.toggle("active", i === page));
     });
     tabs[0].classList.add("active");
@@ -288,9 +300,12 @@ export class PhoneApp {
 
   // ------------------------------------------------------------- drawer
 
-  private openDrawer(html: string): HTMLElement {
+  /** A panel over the page: from the bottom, or (top) dropping down over the top, the header too. */
+  private openDrawer(html: string, top = false): HTMLElement {
+    this.tips?.close();
     const panel = this.drawer.querySelector<HTMLElement>(".bmp-panel")!;
     panel.innerHTML = html;
+    this.drawer.classList.toggle("bmp-top", top);
     this.drawer.hidden = false;
     return panel;
   }
@@ -307,7 +322,7 @@ export class PhoneApp {
           <i class="fa-solid fa-check"></i></button>`,
       )
       .join("");
-    const panel = this.openDrawer(`<h2>${esc(t("chooseCharacter"))}</h2><div class="bmp-list">${items}</div>`);
+    const panel = this.openDrawer(`<h2>${esc(t("chooseCharacter"))}</h2><div class="bmp-list">${items}</div>`, true);
     panel.querySelectorAll<HTMLElement>(".bmp-item").forEach((b) =>
       b.addEventListener("click", () => {
         this.closeDrawer();
@@ -344,6 +359,7 @@ export class PhoneApp {
   /** Make `id` the character of both pages: sheet and grid. */
   private async selectActor(id?: string) {
     if (this.state !== "idle") this.cancel();
+    this.tips.close();
     const prev = this.actor;
     this.actor = id ? game.actors.get(id) : undefined;
     this.token = undefined;

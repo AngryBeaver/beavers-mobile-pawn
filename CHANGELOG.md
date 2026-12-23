@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.0
+### Tap for info on the sheet
+<img src="media/phone-tip.png" width="160">
+
+- a tap on something on the sheet shows its info (its tooltip) and keeps it open: docked as a card above the tabs,
+  scrolling inside when long, sliding in and out. Before, the info showed only while the finger was held down. The
+  tap still does nothing else: no item is used, nothing changes
+- only one at a time: a tap on another element shows that one; a tap on the same element, on the card or anywhere
+  else closes it, so do scrolling the sheet, another tab of the sheet, the Move page and another character: it never
+  shows over something else. When the sheet draws itself again (something changed), the card closes
+- a tap anywhere on an item's row shows the item's card (dnd5e: its full card, without the computer's
+  "Middle-click to lock"), laid out for the phone: one head row with name and kind on the left, money and weight on the
+  right; below it the picture with the description next to it, starting level with the picture and flowing under it
+  when long; the badges below the picture. A small part with its own tooltip (Equipped, a socket) shows that. An item
+  without a card gets one from its picture, name and description
+- with Beaver's Imbued Gear the card lists the item's sockets, each short: "Might Essence IV (Attack rolls with this
+  weapon +2)" or "Empty" (tier and worth show on the ring)
+- a tapped row low on the screen is scrolled up, so the card does not cover it
+
+### Character choice
+- the list of your characters drops down over the whole top of the mobile
+
 ## 1.2.0
 ### Bodies and other tokens next to your character (with Beaver's Crafting 5.5.1)
 <img src="media/phone-marker.png" width="160"> <img src="media/phone-list.png" width="160">

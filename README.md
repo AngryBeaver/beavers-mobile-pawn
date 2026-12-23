@@ -23,9 +23,9 @@ https://github.com/user-attachments/assets/69368796-1dac-4ca5-a993-665a99b16b50
 https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 ### Your character on the mobile (the Starter Heroes of the dnd5e SRD, the sheet of Beaver's Mobile):
 
-| Choose your character | Its sheet, read-only |
-|---|---|
-| <img src="media/phone-characters.png" width="200"> | <img src="media/phone-sheet.png" width="200"> |
+| Choose your character | Its sheet, read-only | Tap an item: its card, here with the sockets of Beaver's Imbued Gear |
+|---|---|---|
+| <img src="media/phone-characters.png" width="200"> | <img src="media/phone-sheet.png" width="200"> | <img src="media/phone-tip.png" width="200"> |
 
 ### A path, on the mobile and on the table screen:
 
@@ -47,7 +47,11 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 
 ## How it works
 
-- **Mobile device**: you only see your character sheet (read-only). Swipe sideways to a grid. Double-tap the grid where your
+- **Mobile device**: you only see your character sheet (read-only). **Tap** something on it to see its info (its
+  tooltip): an item's card shows docked above the tabs, nothing is used or changed. Only one at a time; tap it again,
+  the card or anywhere else to close it, scrolling or another tab closes it too. A tap anywhere on an item's row shows the item's card; an item without one gets
+  a card from its picture, name and description. With [Beaver's Imbued Gear](https://github.com/AngryBeaver/beavers-imbued-gear)
+  the card also lists the item's sockets. Swipe sideways to a grid. Double-tap the grid where your
   character is and keep your finger down on the second tap, then drag: you see the path you draw.
 - **Table screen**: a second Foundry login on the shared display shows the map and highlights the path your
   character would walk, in your user colour, with the distance.
