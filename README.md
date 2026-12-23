@@ -41,9 +41,13 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 
 ### Looting a body from the mobile (with Beaver's Crafting and Beaver's Looting):
 
-| Press your cell: gold rings on the bodies next to you | Release on one, tap it: what you can do | A check to choose: one button each | The game system's roll dialog | What was found |
+| Press your cell, slide onto a body next to you: its gold ring | Release on one, tap it: what you can do | A check to choose: one button each | The game system's roll dialog | What was found |
 |---|---|---|---|---|
 | <img src="media/phone-marker.png" width="160"> | <img src="media/phone-list.png" width="160"> | <img src="media/phone-pick.png" width="160"> | <img src="media/phone-roll.png" width="160"> | <img src="media/phone-result.png" width="160"> |
+
+| Several things on one cell (an open door, a Guard, a Cultist): a fan, slide onto one |
+|---|
+| <img src="media/phone-fan.png" width="160"> |
 
 ## How it works
 
@@ -70,14 +74,20 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
   far as you like, the door follows your finger and shows the angle (or percent for sliding doors). Slide it back to
   almost closed to close it.
 - **Bodies and other tokens next to you** (with [Beaver's Crafting](https://github.com/AngryBeaver/beavers-crafting)
-  5.5.1, e.g. the recipes of [Beaver's Looting](https://github.com/AngryBeaver/beavers-looting)): while turning, every
-  cell next to yours with a token your character can do something on gets a gold ring with the token's picture.
-  Slide onto it (its name shows), release, then tap it: a list of what you can do, e.g. *Search the Body*, *Skin*,
+  5.5.1, e.g. the recipes of [Beaver's Looting](https://github.com/AngryBeaver/beavers-looting)): while turning, slide
+  onto a cell next to yours: if a token there is one your character can do something on, it shows as a gold ring with
+  its picture and name. Like doors, only the cell under your finger shows anything: keep your eyes on the table, the
+  map is there. Release, then tap it: a list of what you can do, e.g. *Search the Body*, *Skin*,
   *Take Trophies*, each with the check it rolls. Tap one and it starts. Where you choose the check (*Survival* or
   *Medicine*), one button per check comes first. These checks are rolled by Foundry, not with real dice: the game
   system's roll dialog shows on the mobile if it has one. Afterwards the mobile shows what was found, and crafting
   posts its card to the chat as always. Recipes that need the crafting window (not *at once*, or something to choose
-  or missing) are listed greyed out. A door in the same direction comes first.
+  or missing) are listed greyed out.
+- **Several things on one cell** (two bodies, a body in a doorway): sliding onto the cell opens a fan right away,
+  one ring per thing on an arc beyond the cell, the door first.
+  Slide onto one (its name shows) and release: a body gives its list, the door works as if it were alone (tap to
+  open or close, press and slide to open it a crack). Released on the cell itself, the fan stays: tap a ring. Back
+  on your own cell or onto another neighbour closes it.
 
 - **Movement mode** (GM, Module Settings): *Free* is the normal behaviour, players walk as far as they like.
   *Strict* gives every character a number of cells it may walk (default limit in the settings), each cell, diagonal

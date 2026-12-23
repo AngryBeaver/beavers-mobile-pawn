@@ -68,12 +68,17 @@
     {
       "type": "screenshot",
       "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-marker.png",
-      "caption": "Bodies next to the character (Beaver's Crafting, Beaver's Looting)"
+      "caption": "Slide onto a body next to the character (Beaver's Crafting, Beaver's Looting)"
     },
     {
       "type": "screenshot",
       "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-list.png",
       "caption": "What the character can do on the body"
+    },
+    {
+      "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-fan.png",
+      "caption": "Several things on one cell: a fan to pick one"
     },
     {
       "type": "screenshot",

@@ -123,6 +123,9 @@
         "ok": "OK",
         "observer": "The table screen needs Observer permission on {name} to show what it can do on the tokens next to it."
       },
+      "fan": {
+        "door": "Door"
+      },
       "sockets": "Sockets",
       "socketEmpty": "Empty",
       "reloading": "Switching this device to mobile mode..."

@@ -16,6 +16,7 @@ import {
   type Segment,
 } from "../core/doors.js";
 import { describeDoor, doorExtension } from "../extensions/doorExtensions.js";
+import { fanHit, fanLayout, type FanLayout } from "../core/fan.js";
 import { extendPathToward, ORIGIN, sanitizePath, stepCount, toWaypoints, type Cell, type Path } from "../core/path.js";
 import {
   MODULE_ID,
@@ -47,6 +48,9 @@ const DOOR_FADE_MS = 400;
 const DENY_SHAKE_MS = 450;
 /** How far (in cells) the finger must move on an armed door before the press drags the door instead of tapping it. */
 const DOOR_DRAG_DEAD_ZONE = 0.2;
+
+/** One thing in a fan: the door in that direction, or a token with actions. */
+type FanItem = { door: true } | { door: false; target: ActionTarget };
 
 /**
  * armed: a turn was released over a door, the door waits for a tap. door: the tap was sent, waiting for the table.
@@ -143,6 +147,8 @@ export class PhoneApp {
   private locateSeq = 0;
   private actions: ActionDir[] = []; // tokens next to the character with actions, pad orientation, see onActions
   private running = false; // an action on a token was started, waiting for crafting
+  private fan?: { dir: Cell; items: FanItem[]; layout: FanLayout }; // several things on one neighbour cell
+  private fanHover?: number; // the fan ring under the finger
 
   start_() {
     this.minCols = getSetting<number>(S.PAD_COLUMNS);
@@ -426,6 +432,14 @@ export class PhoneApp {
     if (!this.actor || this.state === "turning" || this.state === "dragging" || this.state === "moving") return;
     if (this.state === "door" || this.state === "doorDrag") return; // waiting for the table, or a second finger
     const cell = this.cellAt(e);
+    if (this.state === "armed" && this.fan) {
+      const i = fanHit(this.fan.layout, this.cellPoint(e));
+      if (i !== undefined) {
+        this.downCell = undefined;
+        return this.chooseFan(this.fan.items[i]);
+      }
+      this.disarm(); // anywhere else: the fan goes, this touch counts as a fresh one
+    }
     if (this.state === "armed" && this.hoverDir && sameCell(cell, this.neighbour(this.hoverDir))) {
       this.downCell = undefined; // decided on release: a tap, or the end of a door drag
       const targets = this.hoveredTargets();
@@ -459,6 +473,7 @@ export class PhoneApp {
     this.around = [];
     this.actions = [];
     this.hoverDir = undefined;
+    this.closeFan();
     const msg = { type: "locate", userId: game.user.id, actorId: this.actor.id, seq: ++this.locateSeq };
     game.socket.emit(SOCKET_NAME, msg);
     this.draw();
@@ -469,6 +484,7 @@ export class PhoneApp {
     const [cx, cy] = this.px(this.start);
     const dx = e.clientX - rect.left - cx;
     const dy = e.clientY - rect.top - cy;
+    if (this.fan && this.fanPointer(e)) return this.draw(); // the token keeps facing the cell meanwhile
     this.hoverOver(this.cellAt(e));
     if (Math.hypot(dx, dy) < this.cellPx * TURN_DEAD_ZONE) return this.draw();
     this.turnAngle = Math.atan2(dy, dx);
@@ -512,6 +528,7 @@ export class PhoneApp {
     }
     if (this.state !== "turning") return;
     this.around = aroundToPad(sanitizeAround(msg.around), this.seat);
+    this.showFan();
     this.sendTurn();
     this.draw(); // the finger may already be on a neighbour whose walls just arrived
   }
@@ -537,6 +554,7 @@ export class PhoneApp {
     if (!next && !this.hoverDir) return;
     this.hoverDir = next;
     if (this.hovered() || this.hoveredTargets()) navigator.vibrate?.(10);
+    this.showFan();
   }
 
   /** The door extension that moves the hovered door, if any, with its description of it. */
@@ -665,6 +683,7 @@ export class PhoneApp {
     clearTimeout(this.doorTimer);
     const hadText = !!this.fx?.text;
     this.fx = undefined;
+    this.closeFan();
     this.hoverDir = undefined;
     this.turnAngle = undefined;
     this.state = "idle";
@@ -703,6 +722,91 @@ export class PhoneApp {
     if (msg.error === "observer") this.setStatus(t("actions.observer", { name: this.actor.name }));
     this.actions = actionsToPad(sanitizeActions(msg.dirs), this.seat);
     if (this.hoveredTargets()) navigator.vibrate?.(10);
+    // released already (armed on the door alone): the bodies there came late, the fan opens for a tap
+    if (this.state === "armed" && !this.fan && this.hoverDir) this.openFan(this.hoverDir);
+    else this.showFan();
+    this.draw();
+  }
+
+  // ---------------------------------------------------------------- fan
+
+  /** Everything on one neighbour cell the player can use: the door in that direction first, then the tokens. */
+  private fanItems(dir: Cell): FanItem[] {
+    const items: FanItem[] = this.around.some((a) => sameCell(a.dir, dir)) ? [{ door: true }] : [];
+    for (const target of this.actions.find((a) => sameCell(a.dir, dir))?.targets ?? [])
+      items.push({ door: false, target });
+    return items;
+  }
+
+  /** The finger is on a cell with several things: their fan opens at once, nothing of them shows before. */
+  private showFan() {
+    const dir = this.hoverDir;
+    if (this.state === "turning" && dir && !this.fan) this.openFan(dir);
+  }
+
+  /** Rings for every thing on the cell, on an arc beyond it. Only with more than one. */
+  private openFan(dir: Cell) {
+    const items = this.fanItems(dir);
+    if (items.length < 2) return;
+    const layout = fanLayout(this.start, this.neighbour(dir), items.length, this.cols, this.rows);
+    this.fan = { dir, items, layout };
+    this.fanHover = undefined;
+    // where the rings are, in pad pixels: lets a test (and the browser's inspector) find them
+    this.canvasEl.dataset.fan = JSON.stringify(
+      items.map((it, i) => ({
+        name: it.door ? "door" : it.target.name,
+        x: Math.round(layout.centres[i].x * this.cellPx),
+        y: Math.round(layout.centres[i].y * this.cellPx),
+      })),
+    );
+    this.draw();
+  }
+
+  private closeFan() {
+    this.fan = undefined;
+    this.fanHover = undefined;
+    delete this.canvasEl?.dataset.fan;
+  }
+
+  /** The finger, in pad cells (cell N spans [N, N+1)). */
+  private cellPoint(e: PointerEvent): Point {
+    const rect = this.canvasEl.getBoundingClientRect();
+    return { x: (e.clientX - rect.left) / this.cellPx, y: (e.clientY - rect.top) / this.cellPx };
+  }
+
+  /**
+   * The finger while a fan is open. On a ring: that one is picked. On the fan's cell or out in the open: the fan
+   * stays. Back on the own cell or on another neighbour: the fan closes and turning goes on (false).
+   */
+  private fanPointer(e: PointerEvent): boolean {
+    const fan = this.fan!;
+    const i = fanHit(fan.layout, this.cellPoint(e));
+    if (i !== undefined) {
+      if (i !== this.fanHover) navigator.vibrate?.(10);
+      this.fanHover = i;
+      return true;
+    }
+    this.fanHover = undefined;
+    const cell = this.cellAt(e);
+    const dir: Cell = [cell[0] - this.start[0], cell[1] - this.start[1]];
+    const ring = Math.max(Math.abs(dir[0]), Math.abs(dir[1]));
+    if (ring === 1 && sameCell(dir, fan.dir)) return true;
+    if (ring > 1) return true;
+    this.closeFan();
+    return false;
+  }
+
+  /** A ring was picked: then it goes on as if that thing were alone on the cell. */
+  private chooseFan(item: FanItem) {
+    const dir = this.fan!.dir;
+    this.closeFan();
+    if (!item.door) {
+      this.disarm();
+      return this.openActions([item.target]);
+    }
+    navigator.vibrate?.(10);
+    this.hoverDir = dir;
+    this.state = "armed"; // the door alone: a tap opens or closes it, press and slide drags it
     this.draw();
   }
 
@@ -846,9 +950,22 @@ export class PhoneApp {
   /** A touch that did not draw: on the destination it moves, anywhere else it may be the first half of a double tap. */
   private onTap(e: PointerEvent, cancelled: boolean) {
     if (this.state === "turning") {
+      if (this.fan) {
+        const fan = this.fan;
+        if (!cancelled && this.fanHover !== undefined) return this.chooseFan(fan.items[this.fanHover]);
+        // released on the cell itself: the fan stays and waits for a tap on a ring; anywhere else it goes
+        if (!cancelled && sameCell(this.cellAt(e), this.neighbour(fan.dir))) {
+          this.state = "armed";
+          return this.draw();
+        }
+        this.closeFan();
+        this.hoverDir = undefined;
+      }
       // Released over a door or a token with actions: they and the arrow stay until the next tap, on them it is used.
+      // Several things there and no fan yet (released quickly): the fan opens and waits for a tap.
       if (!cancelled && (this.hovered() || this.hoveredTargets())) {
         this.state = "armed";
+        this.openFan(this.hoverDir!);
         return this.draw();
       }
       this.state = "idle";
@@ -938,6 +1055,7 @@ export class PhoneApp {
     cancelAnimationFrame(this.fxFrame ?? 0);
     clearTimeout(this.doorTimer);
     this.fx = undefined;
+    this.closeFan();
     this.hoverDir = undefined;
     this.turnAngle = undefined;
     this.state = "idle";
@@ -1026,6 +1144,7 @@ export class PhoneApp {
       ctx.fillRect(tx * c + 1, ty * c + 1, c - 1, c - 1);
       this.drawMarkers(css, alpha);
       this.drawAround(css, accent, alpha);
+      this.drawFan(css, alpha);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = accent;
       if (this.turnAngle !== undefined) {
@@ -1104,52 +1223,125 @@ export class PhoneApp {
   }
 
   /**
-   * A marker on every neighbour cell with a token the character can do something on (e.g. a body to search): a gold
-   * ring with the token's art. The one the finger is on is filled and named. A door in that direction comes first.
+   * Only what is on the neighbour cell the finger is on shows, the table is where the players look: one token the
+   * character can do something on (e.g. a body to search) is a gold ring with its art and its name. A door there as
+   * well, or several tokens: the fan instead (drawFan). After the door was picked: only the door.
    */
   private drawMarkers(css: CSSStyleDeclaration, alpha: number) {
     const { ctx, cellPx: c } = this;
     const gold = css.getPropertyValue("--bmp-gold").trim() || "#f2c14e";
-    for (const a of this.actions) {
-      if (this.around.some((d) => sameCell(d.dir, a.dir))) continue;
-      const [nx, ny] = this.neighbour(a.dir);
-      const hovered = !!this.hoverDir && sameCell(this.hoverDir, a.dir);
-      const [cx, cy] = [(nx + 0.5) * c, (ny + 0.5) * c];
-      const r = c * 0.4;
-      ctx.globalAlpha = (hovered ? 0.5 : 0.2) * alpha;
-      ctx.fillStyle = gold;
+    const dir = this.hoverDir;
+    const a = dir && !this.fan && this.actions.find((x) => sameCell(x.dir, dir));
+    if (!a || this.around.some((d) => sameCell(d.dir, a.dir))) return;
+    const [nx, ny] = this.neighbour(a.dir);
+    const [cx, cy] = [(nx + 0.5) * c, (ny + 0.5) * c];
+    const r = c * 0.4;
+    ctx.globalAlpha = 0.5 * alpha;
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    const img = this.image(a.targets[0].img);
+    if (img) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
+      ctx.restore();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = Math.max(3, c / 10);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    this.drawLabel(a.targets.map((tg) => tg.name).join(", "), nx, ny, alpha);
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * The fan: a ring per thing on the cell, on an arc beyond it, joined to the cell by a faint line. The door shows
+   * Foundry's door icon, a token its art. The ring under the finger is bigger and named.
+   */
+  private drawFan(css: CSSStyleDeclaration, alpha: number) {
+    const fan = this.fan;
+    if (!fan) return;
+    const { ctx, cellPx: c } = this;
+    const gold = css.getPropertyValue("--bmp-gold").trim() || "#f2c14e";
+    const doorColor = css.getPropertyValue("--bmp-door").trim() || "#7b7bff";
+    const [nx, ny] = this.neighbour(fan.dir);
+    const [ox, oy] = [(nx + 0.5) * c, (ny + 0.5) * c];
+    fan.items.forEach((item, i) => {
+      const p = fan.layout.centres[i];
+      const [cx, cy] = [p.x * c, p.y * c];
+      const hovered = this.fanHover === i;
+      const r = fan.layout.radius * c * (hovered ? 1.2 : 1);
+      const color = item.door ? doorColor : gold;
+      ctx.globalAlpha = 0.35 * alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+      ctx.globalAlpha = 0.9 * alpha;
+      ctx.fillStyle = "#000";
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
-      const img = this.image(a.targets[0].img);
+      const door = item.door ? this.around.find((a) => sameCell(a.dir, fan.dir))?.door : undefined;
+      const img = item.door ? this.doorIcon(!!door?.open) : this.image(item.target.img);
       if (img) {
         ctx.save();
-        ctx.globalAlpha = (hovered ? 1 : 0.7) * alpha;
+        ctx.globalAlpha = alpha;
         ctx.beginPath();
         ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(img, cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
+        const k = item.door ? 0.6 : 0.85; // the door icon is drawn smaller, inside the ring
+        ctx.drawImage(img, cx - r * k, cy - r * k, r * 2 * k, r * 2 * k);
         ctx.restore();
       }
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = gold;
+      ctx.strokeStyle = color;
       ctx.lineWidth = hovered ? Math.max(3, c / 10) : 2;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
-      if (hovered) this.drawLabel(a.targets.map((tg) => tg.name).join(", "), nx, ny, alpha);
+    });
+    const i = this.fanHover;
+    if (i !== undefined) {
+      const item = fan.items[i];
+      const p = fan.layout.centres[i];
+      const r = fan.layout.radius * c * 1.2;
+      const below = p.y > ny + 0.5; // away from the cell, so the label covers neither it nor the other rings
+      const text = item.door ? t("fan.door") : item.target.name;
+      this.drawLabelAt(text, p.x * c, p.y * c - r, p.y * c + r, alpha, below);
     }
     ctx.globalAlpha = 1;
   }
 
   /** A short text above (or below, at the top edge) a pad cell. */
   private drawLabel(text: string, nx: number, ny: number, alpha: number) {
+    const c = this.cellPx;
+    this.drawLabelAt(text, nx * c + c / 2, ny * c, (ny + 1) * c, alpha);
+  }
+
+  /**
+   * A short text centred on x, above `top` (or below `bottom` when there is no room above), in pad pixels.
+   * below: rather under `bottom`, when there is room.
+   */
+  private drawLabelAt(text: string, x: number, top: number, bottom: number, alpha: number, below = false) {
     const { ctx, cellPx: c } = this;
     ctx.font = `600 ${Math.max(12, Math.round(c * 0.32))}px sans-serif`;
     const w = ctx.measureText(text).width + 12;
     const h = Math.max(18, c * 0.5);
-    const lx = Math.min(Math.max(2, nx * c + c / 2 - w / 2), this.cols * c - w - 2);
-    const ly = ny * c > h + 4 ? ny * c - h - 4 : (ny + 1) * c + 4;
+    const lx = Math.min(Math.max(2, x - w / 2), this.cols * c - w - 2);
+    const fitsAbove = top > h + 4;
+    const fitsBelow = bottom + h + 4 <= this.rows * c;
+    const under = below ? fitsBelow || !fitsAbove : !fitsAbove;
+    const ly = under ? bottom + 4 : top - h - 4;
     ctx.globalAlpha = 0.9 * alpha;
     ctx.fillStyle = "#000";
     ctx.beginPath();
@@ -1200,6 +1392,7 @@ export class PhoneApp {
     view.segments.forEach(line);
     ctx.setLineDash([]);
 
+    if (this.fan) return; // the fan's door ring stands for it, the cell keeps its gold marker
     const fx = this.fx;
     const age = fx ? performance.now() - fx.since : 0;
     const shake = fx?.deny && age < DENY_SHAKE_MS ? Math.sin(age / 22) * c * 0.12 * (1 - age / DENY_SHAKE_MS) : 0;

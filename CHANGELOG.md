@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.4.0
+### Several things on one cell
+<img src="media/phone-fan.png" width="160">
+
+- a cell next to your character with more than one thing (two bodies, a body lying in a doorway): sliding onto it
+  while turning opens a fan right away, one ring per thing on an arc beyond the cell, the door first with Foundry's
+  door icon, the bodies with their pictures. Slide onto one (it grows, its name shows) and release. Before, a door in
+  that direction hid the bodies there, and several bodies shared one list
+- a body gives its own list; the door works as if it were alone: tap to open or close it, press and slide to open it
+  just a crack
+- released on the cell itself the fan stays open: tap a ring. Back on your own cell or
+  onto another neighbour closes it and turning goes on
+- near the edge of the mobile the fan swings round, in a corner it widens; more than five go on a second arc
+
+### Only the cell under your finger
+- pressing your cell no longer shows a gold ring on every body around you: like doors, a body shows only while your
+  finger is on its cell. The map is on the table, that is where to look
+
+### Pictures
+- the result after searching a body shows a find with its picture (a Lucky Charm)
+
 ## 1.3.0
 ### Tap for info on the sheet
 <img src="media/phone-tip.png" width="160">
