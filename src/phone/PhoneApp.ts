@@ -302,6 +302,9 @@ export class PhoneApp {
     this.canvasEl.addEventListener("pointermove", (e) => this.onMove(e));
     this.canvasEl.addEventListener("pointerup", (e) => this.onUp(e));
     this.canvasEl.addEventListener("pointercancel", (e) => this.onUp(e, true));
+    // The pad works with pointer events only. After a touch the browser still sends a click where the finger was: a
+    // tap that opened a panel (a body's list) would land on the panel's backdrop and close it at once. No click.
+    this.canvasEl.addEventListener("touchend", (e) => e.preventDefault(), { passive: false });
   }
 
   private resize() {

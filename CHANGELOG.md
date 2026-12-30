@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+- a tap on a body next to you (its gold ring) opened its list and closed it at once: the phone's click after the
+  touch landed on the list's backdrop. The list now stays
+
 ## 1.6.0
 ### The party's stash on the mobile (with Beaver's Party Stash)
 <img src="media/phone-stash.png" width="160"> <img src="media/phone-container.png" width="160">
