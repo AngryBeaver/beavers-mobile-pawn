@@ -33,6 +33,8 @@ import { angleToTable, toTable, type Seat } from "../core/seat.js";
 import { getAssignments, getSetting, phoneActorIds, releaseCanvas, S, setExitedPhone } from "../settings.js";
 import { SheetSliders } from "./SheetSliders.js";
 import { SheetTips } from "./SheetTips.js";
+import { isCarrier, itemRow, sorted, stashHtml, visibleStash, watchActors } from "./stash.js";
+import { contentsOf, isContainer } from "../core/containers.js";
 import { keepScreenOn } from "./wakeLock.js";
 
 const SEND_INTERVAL_MS = 60;
@@ -87,6 +89,13 @@ const esc = (s: unknown) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
 
+/** a level of the panel: the party's stash or a container (an item) */
+const STASH = "stash";
+type Level = typeof STASH | any;
+/** the actor whose items a level shows */
+const actorOf = (level: Level): any => (level === STASH ? visibleStash() : level?.parent);
+const CHEVRON = ' <i class="fa-solid fa-chevron-right"></i> ';
+
 /**
  * Runs on the phone. A header (exit, character picker) above two swipeable pages: the character sheet
  * (not interactable) and a grid pad. Both pages always belong to the character chosen in the header.
@@ -113,6 +122,10 @@ export class PhoneApp {
   private ctx!: CanvasRenderingContext2D;
   private status!: HTMLElement;
   private tips!: SheetTips;
+  /** the item cards of the panel (the stash, a container) */
+  private panelTips!: SheetTips;
+  /** the level shown in the panel (the stash or a container), and the levels it is in (back) */
+  private shown?: { level: Level; trail: Level[] };
 
   private minCols = 9; // the "grid columns" setting: never fewer across
   private cols = 9;
@@ -248,7 +261,8 @@ export class PhoneApp {
             if (type === "click") this.tips.close();
             return;
           }
-          if (type === "click") this.tips.tap(target);
+          // a container or the Party Stash item: it opens in the panel; anything else shows its info
+          if (type === "click" && !this.tapLevel(target, this.sheetPage, this.actor)) this.tips.tap(target);
           e.stopPropagation();
           // pointerdown only has to stay away from the sheet's handlers; for the rest also cancel the browser's own
           // reaction (mousedown: focusing an input, which would pop up the keyboard; contextmenu: the long-press menu)
@@ -267,6 +281,7 @@ export class PhoneApp {
     const tabs = this.root.querySelectorAll<HTMLButtonElement>(".bmp-tabs button");
     tabs[0].querySelector("span")!.textContent = t("tabSheet");
     tabs[1].querySelector("span")!.textContent = t("tabGrid");
+    this.buildPanel();
     tabs.forEach((b) =>
       b.addEventListener("click", () =>
         this.pages.scrollTo({ left: Number(b.dataset.page) * this.pages.clientWidth, behavior: "smooth" }),
@@ -317,6 +332,8 @@ export class PhoneApp {
   /** A panel over the page: from the bottom, or (top) dropping down over the top, the header too. */
   private openDrawer(html: string, top = false): HTMLElement {
     this.tips?.close();
+    // whatever opens now replaces a level shown (openLevel sets it again)
+    this.shown = undefined;
     const panel = this.drawer.querySelector<HTMLElement>(".bmp-panel")!;
     panel.innerHTML = html;
     this.drawer.classList.toggle("bmp-top", top);
@@ -326,6 +343,78 @@ export class PhoneApp {
 
   private closeDrawer() {
     this.drawer.hidden = true;
+    this.shown = undefined;
+    this.panelTips?.close(true);
+  }
+
+  // ------------------------------------------------------- stash, containers
+
+  /**
+   * The panel's levels: the stash (Beaver's Party Stash, a tap on the Party Stash item) and containers. A tap on a
+   * container opens it in its place, on an item its card; the arrow goes back. It follows what it shows.
+   */
+  private buildPanel() {
+    const tabBar = this.root.querySelector<HTMLElement>(".bmp-tabs")!;
+    const panel = this.drawer.querySelector<HTMLElement>(".bmp-panel")!;
+    this.panelTips = new SheetTips(panel, tabBar, () => this.shown && actorOf(this.shown.level));
+    panel.addEventListener("click", (e) => {
+      if (!this.shown) return;
+      const target = e.target as Element | null;
+      if (target?.closest?.(".bmp-back")) {
+        const trail = this.shown.trail;
+        return this.openLevel(trail[trail.length - 1], trail.slice(0, -1));
+      }
+      if (!this.tapLevel(target, panel, actorOf(this.shown.level))) this.panelTips.tap(target);
+    });
+    watchActors(
+      (actor) => !!this.shown && [...this.shown.trail, this.shown.level].some((l) => actorOf(l) === actor),
+      () => this.refreshPanel(),
+    );
+  }
+
+  /** a tap on a container's row or the Party Stash item (on the sheet or in the panel): it opens. Whether it did */
+  private tapLevel(target: Element | null, within: HTMLElement, actor: any): boolean {
+    const row = target?.closest?.<HTMLElement>("[data-item-id]");
+    if (!row || !within.contains(row)) return false;
+    const item = actor?.items?.get(row.dataset.itemId);
+    const level: Level | undefined = isCarrier(item) ? (visibleStash() ? STASH : undefined) : isContainer(item) ? item : undefined;
+    if (!level) return false;
+    const inPanel = !!this.shown && within === this.drawer.querySelector(".bmp-panel");
+    this.openLevel(level, inPanel ? [...this.shown!.trail, this.shown!.level] : []);
+    return true;
+  }
+
+  /** A level in the panel: the stash or what is in a container. Read-only. keep: the same level again (scroll stays) */
+  private openLevel(level: Level, trail: Level[] = [], keep = false) {
+    this.panelTips?.close(true);
+    const panel = this.drawer.querySelector<HTMLElement>(".bmp-panel")!;
+    const scroll = keep ? panel.scrollTop : 0;
+    const nameOf = (l: Level) => (l === STASH ? visibleStash()?.name : l.name);
+    const back = trail.length
+      ? `<button type="button" class="bmp-back" aria-label="${esc(t("back"))}"><i class="fa-solid fa-arrow-left"></i></button>`
+      : "";
+    const path = `<h2 class="bmp-path">${back}<span>${trail.map((l) => esc(nameOf(l))).join(CHEVRON)}${trail.length ? CHEVRON : ""}${esc(nameOf(level))}</span></h2>`;
+    if (level === STASH) {
+      // the stash's own header names it; the path only when there is a way back
+      this.openDrawer(`${trail.length ? path : ""}${stashHtml(visibleStash())}`);
+    } else {
+      const items = level.parent?.items?.contents ?? [];
+      const contents = sorted(contentsOf(level, items));
+      this.openDrawer(`${path}
+        <div class="bmp-rows">${contents.map((i) => itemRow(i, items)).join("") || `<p class="bmp-none">${esc(t("containerEmpty"))}</p>`}</div>`);
+    }
+    panel.scrollTop = scroll;
+    this.shown = { level, trail };
+  }
+
+  /** what the panel shows changed: drawn again where it is; gone (or no longer visible): closed */
+  private refreshPanel() {
+    if (!this.shown || this.drawer.hidden) return;
+    const fresh = (l: Level): Level | undefined =>
+      l === STASH ? (visibleStash() ? STASH : undefined) : l.parent?.items?.get(l.id);
+    const levels = [...this.shown.trail, this.shown.level].map(fresh);
+    if (levels.some((l) => !l)) return this.closeDrawer();
+    this.openLevel(levels.pop()!, levels as Level[], true);
   }
 
   private openPicker() {

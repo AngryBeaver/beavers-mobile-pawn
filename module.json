@@ -126,6 +126,13 @@
         "reason": "Search, skin, butcher or take trophies from the bodies next to your character, from the mobile."
       },
       {
+        "id": "beavers-party-stash",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-party-stash/releases/latest/download/module.json",
+        "compatibility": { "minimum": "1.1.0" },
+        "reason": "The party's stash on the mobile: a tap on the Party Stash item shows its coins, items and last moves."
+      },
+      {
         "id": "beavers-solid-doors",
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/beavers-solid-doors/releases/latest/download/module.json",

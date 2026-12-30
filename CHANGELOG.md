@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0
+### The party's stash on the mobile (with Beaver's Party Stash)
+<img src="media/phone-stash.png" width="160"> <img src="media/phone-container.png" width="160">
+
+- a tap on the **Party Stash** item every member carries opens the stash in a panel from the bottom, as on the
+  desktop: its coins (the largest first), its items and its last moves ("Akra put in 3× Wolf Pelt"). Only while the
+  player may see the stash (its members own it). The panel scrolls on its own and follows the stash: what is put in or
+  taken out shows at once, where it was scrolled
+- read-only, as the sheet: a tap on an item shows its card, as on the sheet
+- **what is in a container**: a tap on a container (a backpack, a chest, a pouch) opens what is in it in the same
+  panel, on the character sheet and in the stash alike. A container in it opens in its place, the path above
+  ("Backpack › Pouch"), the arrow goes back; a tap beside the panel closes it. A container shows how many things it holds
+
 ## 1.5.0
 ### Hit points and hit dice from the mobile (dnd5e)
 <img src="media/phone-hp.png" width="160">

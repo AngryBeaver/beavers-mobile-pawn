@@ -49,6 +49,12 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 |---|
 | <img src="media/phone-fan.png" width="160"> |
 
+### The party's stash on the mobile (with Beaver's Party Stash):
+
+| Tap the Party Stash item: coins, items, last moves | A tap on a container: what is in it (in the stash too) |
+|---|---|
+| <img src="media/phone-stash.png" width="160"> | <img src="media/phone-container.png" width="160"> |
+
 ## How it works
 
 - **Mobile device**: you only see your character sheet (read-only, but for the hit points, see below). **Tap** something on it to see its info (its
@@ -62,6 +68,13 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
   points takes the temporary ones first, adding heals up to the maximum. The same on the temporary hit points field
   sets them, and on the hit dice spends or regains them (the largest die first): only the count, nothing is rolled,
   your dice stay at the table. A sheet scroll cannot start on these bars.
+- **Containers**: a tap on a container (a backpack, a pouch) shows what is in it, in a panel from the bottom. A
+  container in it opens in its place, the arrow goes back; a tap beside the panel closes it. The panel scrolls on its
+  own.
+- **Stash** (with [Beaver's Party Stash](https://github.com/AngryBeaver/beavers-party-stash) 1.1.0 or newer): a tap on
+  the *Party Stash* item every member carries opens the party's stash in the same panel, read-only: its coins, its
+  items (a tap shows an item's card, a container what is in it) and its last moves. It follows the stash while it is
+  open. Only while you may see the stash (its members own it).
 - **Move**: swipe sideways to a grid. Double-tap the grid where your character is and keep your finger down on the
   second tap, then drag: you see the path you draw.
 - **Table screen**: a second Foundry login on the shared display shows the map and highlights the path your
