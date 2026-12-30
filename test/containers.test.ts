@@ -15,7 +15,13 @@ describe("isContainer", () => {
 describe("contentsOf", () => {
   it("dnd5e: the items that name the container", () => {
     const bag = item("bag", "container");
-    const items = [bag, item("rope", "loot", "bag"), item("pouch", "container", "bag"), item("gem", "loot", "pouch"), item("sword", "weapon")];
+    const items = [
+      bag,
+      item("rope", "loot", "bag"),
+      item("pouch", "container", "bag"),
+      item("gem", "loot", "pouch"),
+      item("sword", "weapon"),
+    ];
     expect(contentsOf(bag, items).map((i) => i.id)).toEqual(["rope", "pouch"]);
     expect(contentsOf(items[2], items).map((i) => i.id)).toEqual(["gem"]);
   });
@@ -31,7 +37,12 @@ describe("contentsOf", () => {
 
 describe("topLevel", () => {
   it("leaves out what is in a container of the actor", () => {
-    const items = [item("bag", "container"), item("rope", "loot", "bag"), item("sword", "weapon"), item("lost", "loot", "gone")];
+    const items = [
+      item("bag", "container"),
+      item("rope", "loot", "bag"),
+      item("sword", "weapon"),
+      item("lost", "loot", "gone"),
+    ];
     // "lost" names a container the actor does not have: it shows
     expect(topLevel(items).map((i) => i.id)).toEqual(["bag", "sword", "lost"]);
   });

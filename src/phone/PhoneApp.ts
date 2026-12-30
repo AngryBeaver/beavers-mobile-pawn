@@ -377,7 +377,13 @@ export class PhoneApp {
     const row = target?.closest?.<HTMLElement>("[data-item-id]");
     if (!row || !within.contains(row)) return false;
     const item = actor?.items?.get(row.dataset.itemId);
-    const level: Level | undefined = isCarrier(item) ? (visibleStash() ? STASH : undefined) : isContainer(item) ? item : undefined;
+    const level: Level | undefined = isCarrier(item)
+      ? visibleStash()
+        ? STASH
+        : undefined
+      : isContainer(item)
+        ? item
+        : undefined;
     if (!level) return false;
     const inPanel = !!this.shown && within === this.drawer.querySelector(".bmp-panel");
     this.openLevel(level, inPanel ? [...this.shown!.trail, this.shown!.level] : []);
