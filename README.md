@@ -45,9 +45,9 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 |---|---|---|---|---|
 | <img src="media/phone-marker.png" width="160"> | <img src="media/phone-list.png" width="160"> | <img src="media/phone-pick.png" width="160"> | <img src="media/phone-roll.png" width="160"> | <img src="media/phone-result.png" width="160"> |
 
-| Several things on one cell (an open door, a Guard, a Cultist): a fan, slide onto one |
-|---|
-| <img src="media/phone-fan.png" width="160"> |
+| Several things on one cell (an open door, a Guard, a Cultist): a fan, slide onto one | While it runs: what, on which body; after 10 s it asks about the Gamemaster |
+|---|---|
+| <img src="media/phone-fan.png" width="160"> | <img src="media/phone-wait.png" width="160"> |
 
 ### The party's stash on the mobile (with Beaver's Party Stash):
 
@@ -100,7 +100,9 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
   map is there. Release, then tap it: a list of what you can do, e.g. *Search the Body*, *Skin*,
   *Take Trophies*, each with the check it rolls. Tap one and it starts. Where you choose the check (*Survival* or
   *Medicine*), one button per check comes first. These checks are rolled by Foundry, not with real dice: the game
-  system's roll dialog shows on the mobile if it has one. Afterwards the mobile shows what was found, and crafting
+  system's roll dialog shows on the mobile if it has one. While it runs, the mobile shows what is being done on which
+  body, with a spinner; part of it runs on the Gamemaster's Foundry, so after 10 seconds it asks whether the
+  Gamemaster is logged in. Afterwards the mobile shows what was found, and crafting
   posts its card to the chat as always. Recipes that need the crafting window (not *at once*, or something to choose
   or missing) are listed greyed out.
 - **Several things on one cell** (two bodies, a body in a doorway): sliding onto the cell opens a fan right away,

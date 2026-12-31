@@ -97,6 +97,11 @@
     },
     {
       "type": "screenshot",
+      "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-wait.png",
+      "caption": "While it runs: what is being done on which body"
+    },
+    {
+      "type": "screenshot",
       "url": "https://raw.githubusercontent.com/AngryBeaver/beavers-mobile-pawn/main/media/phone-result.png",
       "caption": "What was found"
     }

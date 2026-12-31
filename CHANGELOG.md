@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+### Waiting for a body's action (with Beaver's Crafting)
+<img src="media/phone-wait.png" width="160">
+
+- a tap on an action (Search the Body, Skin, …) shows at once what is being done on which body, with the body's
+  picture and a spinner, and the mobile buzzes shortly. Before, nothing showed until the result came
+- part of it runs on the Gamemaster's Foundry: after 10 seconds the waiting screen asks whether the Gamemaster is
+  logged in
+- a tap beside the waiting screen no longer closes it, and nothing else opens over it until the result is there; an
+  error shows in its place
+
 ## 1.6.2
 - an item's card went away when a finger scrolled in it (a long card), and the next tap on the same item then did
   nothing: scrolling in the card keeps it, and a tap on an item whose card is gone shows it again
