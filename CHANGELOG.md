@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+- an item's card went away when a finger scrolled in it (a long card), and the next tap on the same item then did
+  nothing: scrolling in the card keeps it, and a tap on an item whose card is gone shows it again
+
 ## 1.6.1
 - a tap on a body next to you (its gold ring) opened its list and closed it at once: the phone's click after the
   touch landed on the list's backdrop. The list now stays

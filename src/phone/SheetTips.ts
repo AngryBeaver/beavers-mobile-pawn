@@ -82,12 +82,17 @@ export class SheetTips {
     private tabBar: HTMLElement,
     private actor: () => any,
   ) {
-    // Window capture runs before Foundry's listeners (capture on document.body).
+    // Window capture runs before Foundry's listeners (capture on document.body). The shown card too, and what holds it:
+    // a touch first "enters" the page (body, html), and a finger that scrolls in the card "leaves" it when the browser
+    // takes the touch for scrolling; Foundry would take either as the pointer gone and hide the card.
     for (const type of ["pointerenter", "pointerleave", "pointerover", "pointerout"]) {
       window.addEventListener(
         type,
         (e) => {
-          if (this.sheetPage.contains(e.target as Node)) e.stopPropagation();
+          const target = e.target as Node;
+          const tip = game.tooltip?.tooltip;
+          const onCard = !!this.source && !!tip && (tip.contains(target) || target.contains?.(tip));
+          if (this.sheetPage.contains(target) || onCard) e.stopPropagation();
         },
         true,
       );
@@ -118,9 +123,15 @@ export class SheetTips {
     const part =
       tipped && (!row || (row.contains(tipped) && tipped !== row && !tipped.matches(ITEM_CARD) && said(tipped)));
     const source = part ? tipped : (row ?? tipped);
-    if (!source || source === this.source) return this.close();
+    // the same again closes it; unless its card is no longer shown (gone some other way): then it opens again
+    if (!source || (source === this.source && this.shown())) return this.close();
     if (source === row) return void this.openItem(row);
     this.open(source, source);
+  }
+
+  /** the card is on the screen */
+  private shown(): boolean {
+    return !!game.tooltip?.tooltip?.classList.contains("active") && document.body.classList.contains(OPEN);
   }
 
   /** an item's row: its card (the system's tooltip, else built from the item), with its sockets */

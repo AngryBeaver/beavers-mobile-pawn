@@ -39,6 +39,8 @@ import { keepScreenOn } from "./wakeLock.js";
 
 const SEND_INTERVAL_MS = 60;
 const RESULT_TIMEOUT_MS = 4000;
+/** An action on a body that takes longer than this says it is still waiting (often for the Gamemaster's Foundry). */
+const STILL_WAITING_MS = 10000;
 /** Longest gap between the first tap's release and the second touch that still counts as a double tap. */
 const DOUBLE_TAP_MS = 350;
 /** How far (in cells) the finger must leave the touched cell's centre before a press turns the token. */
@@ -296,7 +298,10 @@ export class PhoneApp {
 
     this.root.querySelector(".bmp-exit")!.addEventListener("click", () => this.confirmExit());
     this.actorBtn.addEventListener("click", () => this.openPicker());
-    this.drawer.querySelector(".bmp-scrim")!.addEventListener("click", () => this.closeDrawer());
+    // a tap beside the panel closes it; not while an action on a body runs (its result comes into it)
+    this.drawer.querySelector(".bmp-scrim")!.addEventListener("click", () => {
+      if (!this.running) this.closeDrawer();
+    });
 
     this.canvasEl.addEventListener("pointerdown", (e) => this.onDown(e));
     this.canvasEl.addEventListener("pointermove", (e) => this.onMove(e));
@@ -427,6 +432,7 @@ export class PhoneApp {
   }
 
   private openPicker() {
+    if (this.running) return; // the waiting screen stays until its result
     const items = this.actors
       .map(
         (a) => `<button type="button" class="bmp-item ${a.id === this.actor?.id ? "current" : ""}" data-id="${a.id}">
@@ -444,6 +450,7 @@ export class PhoneApp {
   }
 
   private confirmExit() {
+    if (this.running) return;
     const panel = this.openDrawer(`
       <h2>${esc(t("exitTitle"))}</h2>
       <p>${esc(t("exitText"))}</p>
@@ -990,8 +997,20 @@ export class PhoneApp {
     const api = this.crafting();
     if (!api || this.running) return;
     this.running = true;
+    navigator.vibrate?.(10);
     const head = `<h2 class="bmp-target"><img class="bmp-avatar" src="${esc(action.img)}" alt="">${esc(action.name)}</h2>`;
-    this.openDrawer(`${head}<p>${esc(t("actions.working", { name: target.name }))}</p>`);
+    // the waiting screen: what runs on which body, until the result replaces it (a tap beside it does not close it)
+    const waiting = this.openDrawer(`${head}
+      <div class="bmp-wait">
+        <img class="bmp-avatar" src="${esc(target.img)}" alt="">
+        <i class="fa-solid fa-spinner fa-spin-pulse"></i>
+        <p>${esc(t("actions.working", { action: action.name, name: target.name }))}</p>
+      </div>
+      <p class="bmp-wait-long" hidden>${esc(t("actions.stillWaiting"))}</p>`);
+    const slow = window.setTimeout(() => {
+      const note = waiting.querySelector<HTMLElement>(".bmp-wait-long");
+      if (note) note.hidden = false;
+    }, STILL_WAITING_MS);
     let body: string;
     try {
       const picks = Object.keys(checkPicks).length ? { checkPicks } : {};
@@ -1002,6 +1021,7 @@ export class PhoneApp {
       body = `<p class="bmp-bad">${esc(t("actions.error", { error: String((e as Error)?.message ?? e) }))}</p>`;
     } finally {
       this.running = false;
+      clearTimeout(slow);
     }
     const panel = this.openDrawer(
       `${head}${body}<div class="bmp-row"><button type="button" class="bmp-stay">${esc(t("actions.ok"))}</button></div>`,

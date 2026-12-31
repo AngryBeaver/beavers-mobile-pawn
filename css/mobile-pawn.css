@@ -952,3 +952,28 @@ body.bmp-phone #tooltip .bmp-tip-sockets li > :first-child {
   background: var(--bmp-surface-2);
   color: var(--bmp-fg);
 }
+
+/* ---- an action on a body runs: what, on which body, a spinner; after a while that it still waits ---- */
+#bmp-root .bmp-wait {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bmp-surface-2);
+}
+#bmp-root .bmp-wait .fa-spinner {
+  flex: none;
+  font-size: 22px;
+  color: var(--bmp-accent);
+}
+#bmp-root .bmp-panel .bmp-wait p {
+  margin: 0;
+  color: var(--bmp-fg);
+}
+#bmp-root .bmp-panel p.bmp-wait-long {
+  margin: 12px 0 0;
+}
+#bmp-root .bmp-panel p.bmp-wait-long[hidden] {
+  display: none;
+}
