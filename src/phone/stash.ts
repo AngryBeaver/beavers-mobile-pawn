@@ -7,6 +7,7 @@
  * rights).
  */
 import { contentsOf, isContainer, topLevel } from "../core/containers.js";
+import { gameSystem } from "../systems/index.js";
 
 export const PARTY_STASH = "beavers-party-stash";
 const LOG_LINES = 5;
@@ -25,6 +26,15 @@ const t = (key: string, data?: Record<string, unknown>) =>
 function api(): any {
   const module = game.modules.get(PARTY_STASH);
   return module?.active ? (module as any).api : undefined;
+}
+
+/**
+ * Party Stash 1.2.0 or newer: its own sheet fits the panel (narrow layout) and draws its rows as sheets do, so other
+ * modules mark them (Imbued Gear's sockets, Crafting's crafted icon). Older: Pawn draws the stash itself (stashHtml).
+ */
+export function ownStashSheet(): boolean {
+  const module = game.modules.get(PARTY_STASH) as any;
+  return !!module?.active && !foundry.utils.isNewerVersion("1.2.0", String(module.version ?? "0"));
 }
 
 /** the stash, when this user may see it */
@@ -51,15 +61,14 @@ const qtyOf = (item: any): number => Number(item.system?.quantity) || 1;
 
 /**
  * An item's row (the stash and the container panel): its picture, name and quantity; a container shows how many it
- * holds and a chevron. dnd5e: the row's tooltip is the item's card, as on the sheet (SheetTips shows it).
+ * holds and a chevron. The row's tooltip is the item's card where the system has one (systems/), as on the sheet
+ * (SheetTips shows it).
  */
 export function itemRow(item: any, items: any[]): string {
   const container = isContainer(item);
-  const count = container ? contentsOf(item, items).length : 0;
-  const card =
-    game.system?.id === "dnd5e" && !container
-      ? ` data-tooltip-html="${esc(`<section class="loading" data-uuid="${item.uuid}"><i class="fas fa-spinner fa-spin-pulse"></i></section>`)}"`
-      : "";
+  const count = container ? contentsOf(item, items, gameSystem().containerIdOf).length : 0;
+  const tooltip = container ? undefined : gameSystem().itemCardTooltip(item);
+  const card = tooltip ? ` data-tooltip-html="${esc(tooltip)}"` : "";
   const qty = qtyOf(item);
   return `<div class="bmp-irow ${container ? "bmp-container" : ""}" data-item-id="${esc(item.id)}"${card}>
     <img src="${esc(item.img)}" alt="">
@@ -84,7 +93,7 @@ export function stashItems(stash: any): any[] {
 export function stashHtml(stash: any): string {
   const data = api()?.data?.() ?? { coins: {}, log: [] };
   const all = stashItems(stash);
-  const items = sorted(topLevel(all));
+  const items = sorted(topLevel(all, gameSystem().containerIdOf));
   const currencies: any[] = (globalThis as any).beaversSystemInterface?.configCurrencies ?? [];
   // the largest coin first
   const coins = [...currencies]

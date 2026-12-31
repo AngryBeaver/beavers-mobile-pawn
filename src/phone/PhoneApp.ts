@@ -33,8 +33,9 @@ import { angleToTable, toTable, type Seat } from "../core/seat.js";
 import { getAssignments, getSetting, phoneActorIds, releaseCanvas, S, setExitedPhone } from "../settings.js";
 import { SheetSliders } from "./SheetSliders.js";
 import { SheetTips } from "./SheetTips.js";
-import { isCarrier, itemRow, sorted, stashHtml, visibleStash, watchActors } from "./stash.js";
+import { isCarrier, itemRow, ownStashSheet, sorted, stashHtml, visibleStash, watchActors } from "./stash.js";
 import { contentsOf, isContainer } from "../core/containers.js";
+import { gameSystem } from "../systems/index.js";
 import { keepScreenOn } from "./wakeLock.js";
 
 const SEND_INTERVAL_MS = 60;
@@ -128,6 +129,8 @@ export class PhoneApp {
   private panelTips!: SheetTips;
   /** the level shown in the panel (the stash or a container), and the levels it is in (back) */
   private shown?: { level: Level; trail: Level[] };
+  /** Party Stash's own sheet while it is in the panel (Party Stash 1.2.0 or newer) */
+  private stashSheet?: any;
 
   private minCols = 9; // the "grid columns" setting: never fewer across
   private cols = 9;
@@ -186,6 +189,11 @@ export class PhoneApp {
     });
     // The sheet renders itself into a Foundry window, move it into our page as soon as it exists.
     const onRender = (app: any) => {
+      // the stash's sheet in the panel drew itself again: its rows are new, a card shown was of an old one
+      if (app && app === this.stashSheet) {
+        this.panelTips?.close(true);
+        return this.adoptStashSheet();
+      }
       if (!this.actor || app !== this.actor.sheet) return;
       // the sheet drew itself again (something changed): an open info would show what was, and its row is gone
       this.tips.close();
@@ -342,6 +350,7 @@ export class PhoneApp {
     this.tips?.close();
     // whatever opens now replaces a level shown (openLevel sets it again)
     this.shown = undefined;
+    this.releaseStashSheet();
     const panel = this.drawer.querySelector<HTMLElement>(".bmp-panel")!;
     panel.innerHTML = html;
     this.drawer.classList.toggle("bmp-top", top);
@@ -353,6 +362,7 @@ export class PhoneApp {
     this.drawer.hidden = true;
     this.shown = undefined;
     this.panelTips?.close(true);
+    this.releaseStashSheet();
   }
 
   // ------------------------------------------------------- stash, containers
@@ -365,15 +375,30 @@ export class PhoneApp {
     const tabBar = this.root.querySelector<HTMLElement>(".bmp-tabs")!;
     const panel = this.drawer.querySelector<HTMLElement>(".bmp-panel")!;
     this.panelTips = new SheetTips(panel, tabBar, () => this.shown && actorOf(this.shown.level));
-    panel.addEventListener("click", (e) => {
+    const onTap = (target: Element | null) => {
       if (!this.shown) return;
-      const target = e.target as Element | null;
       if (target?.closest?.(".bmp-back")) {
         const trail = this.shown.trail;
         return this.openLevel(trail[trail.length - 1], trail.slice(0, -1));
       }
       if (!this.tapLevel(target, panel, actorOf(this.shown.level))) this.panelTips.tap(target);
-    });
+    };
+    panel.addEventListener("click", (e) => onTap(e.target as Element | null));
+    // Party Stash's own sheet in the panel is read-only, as the character's: nothing reaches its listeners (Take, the
+    // shares, dragging); a tap shows a card or opens a container
+    for (const type of ["click", "dblclick", "auxclick", "contextmenu", "pointerdown", "mousedown", "dragstart"]) {
+      panel.addEventListener(
+        type,
+        (e) => {
+          const target = e.target as Element | null;
+          if (!target?.closest?.(".bmp-stash-window")) return;
+          if (type === "click") onTap(target);
+          e.stopPropagation();
+          if (type !== "pointerdown") e.preventDefault();
+        },
+        true,
+      );
+    }
     watchActors(
       (actor) => !!this.shown && [...this.shown.trail, this.shown.level].some((l) => actorOf(l) === actor),
       () => this.refreshPanel(),
@@ -408,17 +433,64 @@ export class PhoneApp {
       ? `<button type="button" class="bmp-back" aria-label="${esc(t("back"))}"><i class="fa-solid fa-arrow-left"></i></button>`
       : "";
     const path = `<h2 class="bmp-path">${back}<span>${trail.map((l) => esc(nameOf(l))).join(CHEVRON)}${trail.length ? CHEVRON : ""}${esc(nameOf(level))}</span></h2>`;
-    if (level === STASH) {
+    if (level === STASH && ownStashSheet()) {
+      // Party Stash's own sheet (it names the stash); the path only when there is a way back
+      if (!(keep && this.stashSheet)) {
+        this.openDrawer(trail.length ? path : "");
+        void this.showStashSheet(visibleStash());
+      }
+    } else if (level === STASH) {
       // the stash's own header names it; the path only when there is a way back
       this.openDrawer(`${trail.length ? path : ""}${stashHtml(visibleStash())}`);
     } else {
       const items = level.parent?.items?.contents ?? [];
-      const contents = sorted(contentsOf(level, items));
+      const contents = sorted(contentsOf(level, items, gameSystem().containerIdOf));
       this.openDrawer(`${path}
         <div class="bmp-rows">${contents.map((i) => itemRow(i, items)).join("") || `<p class="bmp-none">${esc(t("containerEmpty"))}</p>`}</div>`);
     }
     panel.scrollTop = scroll;
     this.shown = { level, trail };
+  }
+
+  /** Party Stash's sheet drawn and moved into the panel (it draws itself again when the stash changes) */
+  private async showStashSheet(stash: any) {
+    const sheet = stash?.sheet;
+    if (!sheet) return;
+    this.stashSheet = sheet;
+    try {
+      await sheet.render({ force: true });
+    } catch (e) {
+      console.error(`${MODULE_ID} | could not render the stash`, e);
+    }
+    // the panel moved on meanwhile
+    if (this.stashSheet !== sheet) return void sheet.close({ animate: false }).catch(() => {});
+    this.adoptStashSheet();
+  }
+
+  /** the stash's sheet in the panel, read-only (css), its rows with the item's card where the system has one */
+  private adoptStashSheet() {
+    const raw = this.stashSheet?.element;
+    const el: HTMLElement | undefined = raw instanceof HTMLElement ? raw : raw?.[0];
+    if (!el) return;
+    const panel = this.drawer.querySelector<HTMLElement>(".bmp-panel")!;
+    if (el.parentElement !== panel) {
+      el.classList.add("bmp-stash-window");
+      panel.append(el);
+    }
+    const stash = this.stashSheet.document;
+    el.querySelectorAll<HTMLElement>("[data-item-id]").forEach((row) => {
+      const item = stash?.items?.get(row.dataset.itemId);
+      const tip = item && !row.dataset.tooltipHtml ? gameSystem().itemCardTooltip(item) : undefined;
+      if (tip) row.dataset.tooltipHtml = tip;
+    });
+  }
+
+  /** the stash's sheet leaves the panel: closed, so it does not open as a window when the stash changes */
+  private releaseStashSheet() {
+    const sheet = this.stashSheet;
+    if (!sheet) return;
+    this.stashSheet = undefined;
+    void sheet.close({ animate: false }).catch(() => {});
   }
 
   /** what the panel shows changed: drawn again where it is; gone (or no longer visible): closed */

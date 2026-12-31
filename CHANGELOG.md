@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.1
+- the party's stash lost what other modules mark on its items (the socket rings of Beaver's Imbued Gear and their
+  list in the item's card, its magical trophy mark, the crafted icon of Beaver's Crafting): with Beaver's Party Stash
+  1.2.0 or newer the panel shows the stash's own sheet, in its narrow layout, where those modules mark the rows as on
+  a character's sheet. Read-only as the character's sheet: no Take, no shares, no dropping; a tap on an item shows its
+  card, on a container what is in it. With an older Party Stash the panel stays as it was
+- the code that only works for one game system is in a directory of that system (src/systems/dnd5e: the hit points,
+  temporary hit points and hit dice bars, the item card of a row, which container an item is in); other systems get a
+  generic one. Nothing changes in play
+
 ## 1.7.0
 ### Waiting for a body's action (with Beaver's Crafting)
 <img src="media/phone-wait.png" width="160">

@@ -1,21 +1,12 @@
-import { changeHitDice, changeHp, changeTemp, slideSteps, type HitDiceClass } from "../core/sliders.js";
+import { changeHitDice, changeHp, changeTemp, slideSteps } from "../core/sliders.js";
+import { gameSystem } from "../systems/index.js";
+import type { Bar, BarKind } from "../systems/system.js";
 import { MODULE_ID } from "../core/protocol.js";
 
 /** A second tap within this time on the same bar, finger kept down, starts sliding. As on the Move page. */
 const DOUBLE_TAP_MS = 350;
 /** A tap may move this far (CSS pixels) and still count as a tap. */
 const TAP_SLOP_PX = 12;
-
-type Kind = "hp" | "temp" | "hd";
-
-/** The bars that can be changed, per game system. The first that holds the touch wins (temp sits inside hp's meter). */
-const BARS: Record<string, { kind: Kind; selector: string }[]> = {
-  dnd5e: [
-    { kind: "temp", selector: ".meter.hit-points .tmp" },
-    { kind: "hp", selector: ".progress.hit-points" },
-    { kind: "hd", selector: ".meter.hit-dice" },
-  ],
-};
 
 const t = (key: string, data?: Record<string, unknown>) =>
   data
@@ -24,7 +15,8 @@ const t = (key: string, data?: Record<string, unknown>) =>
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 interface Slide {
-  kind: Kind;
+  kind: BarKind;
+  def: Bar;
   bar: HTMLElement;
   pointerId: number;
   x0: number;
@@ -42,7 +34,8 @@ interface Slide {
  * back to 0 or a cancelled touch changes nothing. Hit dice only count, nothing is rolled: dice stay at the table.
  */
 export class SheetSliders {
-  private bars: { kind: Kind; selector: string }[];
+  /** the bars of the game system (systems/): none, no sliders */
+  private bars: Bar[];
   private lastTap?: { bar: HTMLElement; time: number; x: number; y: number };
   private down?: { bar: HTMLElement; x: number; y: number };
   private slide?: Slide;
@@ -54,7 +47,7 @@ export class SheetSliders {
     private actor: () => any,
     private onStart: () => void,
   ) {
-    this.bars = BARS[String(game.system?.id)] ?? [];
+    this.bars = gameSystem().bars;
     if (!this.bars.length) return;
     sheetPage.addEventListener("pointerdown", (e) => this.onDown(e), true);
     sheetPage.addEventListener("pointermove", (e) => this.onMove(e), true);
@@ -72,11 +65,11 @@ export class SheetSliders {
     );
   }
 
-  private barAt(target: EventTarget | null): { kind: Kind; bar: HTMLElement } | undefined {
+  private barAt(target: EventTarget | null): { kind: BarKind; def: Bar; bar: HTMLElement } | undefined {
     const el = target instanceof Element ? target : undefined;
     for (const b of this.bars) {
       const bar = el?.closest<HTMLElement>(b.selector);
-      if (bar && this.sheetPage.contains(bar)) return { kind: b.kind, bar };
+      if (bar && this.sheetPage.contains(bar)) return { kind: b.kind, def: b, bar };
     }
     return undefined;
   }
@@ -99,6 +92,7 @@ export class SheetSliders {
     this.sheetPage.setPointerCapture?.(e.pointerId);
     this.slide = {
       kind: found.kind,
+      def: found.def,
       bar: found.bar,
       pointerId: e.pointerId,
       x0: e.clientX,
@@ -172,20 +166,20 @@ export class SheetSliders {
     let pct: number | undefined;
     let changes: boolean;
     if (s.kind === "hd") {
-      const r = changeHitDice(this.classes(actor), s.steps);
+      const r = changeHitDice(gameSystem().hitDice(actor), s.steps);
       const dice = Object.entries(r.byFaces)
         .sort(([a], [b]) => Number(b) - Number(a))
         .map(([faces, n]) => `${signed(n)} d${faces}`)
         .join(" ");
       text = t("hd", { dice: dice || "0", value: r.value, max: r.max });
-      this.preview(s.bar.querySelector<HTMLElement>(".label .value"), String(r.value));
+      this.preview(this.valueOf(s), String(r.value));
       pct = r.max ? (r.value / r.max) * 100 : 0;
       changes = Math.abs(r.done) === Math.abs(s.steps);
     } else {
-      const hp = this.hp(actor);
+      const hp = gameSystem().hp(actor);
       if (s.kind === "temp") {
         const temp = changeTemp(hp.temp, s.steps);
-        this.preview(s.bar.querySelector<HTMLElement>("input"), temp ? String(temp) : "");
+        this.preview(this.valueOf(s), temp ? String(temp) : "");
         text = t("temp", { delta: signed(temp - hp.temp), value: temp });
         changes = temp - hp.temp === s.steps;
       } else {
@@ -193,8 +187,9 @@ export class SheetSliders {
         const delta = r.value - hp.value - r.fromTemp;
         text = t("hp", { delta: signed(delta), value: r.value, max: hp.max });
         if (r.fromTemp) text += ` ${t("fromTemp", { n: signed(-r.fromTemp) })}`;
-        this.preview(s.bar.querySelector<HTMLElement>(".label .value"), String(r.value));
-        const tmp = s.bar.closest(".meter")?.querySelector<HTMLElement>(".tmp input");
+        this.preview(this.valueOf(s), String(r.value));
+        const field = s.def.temp;
+        const tmp = field ? s.bar.closest(field.group)?.querySelector<HTMLElement>(field.field) : undefined;
         if (hp.temp) this.preview(tmp, r.temp ? String(r.temp) : "");
         pct = hp.max ? Math.min(100, (r.value / hp.max) * 100) : 0;
         changes = Math.abs(delta) === Math.abs(s.steps);
@@ -205,41 +200,20 @@ export class SheetSliders {
     return changes;
   }
 
-  private hp(actor: any) {
-    const hp = actor?.system?.attributes?.hp ?? {};
-    return {
-      value: Number(hp.value) || 0,
-      max: Number(hp.effectiveMax ?? hp.max) || 0,
-      temp: Number(hp.temp) || 0,
-    };
-  }
-
-  private classes(actor: any): HitDiceClass[] {
-    const hd = actor?.system?.attributes?.hd;
-    return [...(hd?.classes ?? [])].map((cls: any) => ({
-      id: cls.id,
-      faces: parseInt(String(cls.system?.hd?.denomination ?? "d0").slice(1)) || 0,
-      max: Number(cls.system?.hd?.max) || 0,
-      spent: Number(cls.system?.hd?.spent) || 0,
-    }));
+  /** the number in the bar that follows the slide */
+  private valueOf(s: Slide): HTMLElement | null {
+    return s.def.value ? s.bar.querySelector<HTMLElement>(s.def.value) : null;
   }
 
   private async apply(s: Slide) {
     const actor = this.actor();
     if (!actor) return;
-    if (s.kind === "hd") {
-      const r = changeHitDice(this.classes(actor), s.steps);
-      const updates = Object.entries(r.spent).map(([_id, spent]) => ({ _id, "system.hd.spent": spent }));
-      if (updates.length) await actor.updateEmbeddedDocuments("Item", updates);
-      return;
-    }
-    const hp = this.hp(actor);
-    if (s.kind === "temp") {
-      await actor.update({ "system.attributes.hp.temp": changeTemp(hp.temp, s.steps) });
-      return;
-    }
+    const system = gameSystem();
+    if (s.kind === "hd") return system.setHitDiceSpent(actor, changeHitDice(system.hitDice(actor), s.steps).spent);
+    const hp = system.hp(actor);
+    if (s.kind === "temp") return system.setTemp(actor, changeTemp(hp.temp, s.steps));
     const r = changeHp(hp, s.steps);
-    await actor.update({ "system.attributes.hp.value": r.value, "system.attributes.hp.temp": r.temp });
+    return system.setHp(actor, r.value, r.temp);
   }
 
   private showBubble(bar: HTMLElement, text: string) {

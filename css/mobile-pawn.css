@@ -977,3 +977,65 @@ body.bmp-phone #tooltip .bmp-tip-sockets li > :first-child {
 #bmp-root .bmp-panel p.bmp-wait-long[hidden] {
   display: none;
 }
+
+/* ---------------------------------------------------------------- */
+/*  Party Stash's own sheet in the panel (Party Stash 1.2.0 or newer)  */
+/* ---------------------------------------------------------------- */
+/* the window becomes a part of the panel: no frame, no position of its own; Party Stash's narrow layout follows
+   from the panel's width (a container query on its sheet). The panel scrolls, not the sheet. */
+#bmp-root .bmp-panel .bmp-stash-window {
+  position: relative !important;
+  transform: translate(0, 0) !important;
+  inset: auto !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  z-index: auto !important;
+  animation: none !important;
+}
+#bmp-root .bmp-panel .bmp-stash-window .window-header,
+#bmp-root .bmp-panel .bmp-stash-window .window-resize-handle {
+  display: none !important;
+}
+#bmp-root .bmp-panel .bmp-stash-window .window-content {
+  overflow: visible !important;
+  height: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+#bmp-root .bmp-panel .bmp-stash-window .bps-sheet {
+  height: auto;
+}
+#bmp-root .bmp-panel .bmp-stash-window .bps-scroll {
+  overflow: visible;
+  padding-left: 0;
+  padding-right: 0;
+}
+#bmp-root .bmp-panel .bmp-stash-window .bps-head {
+  padding: 0 0 10px;
+}
+/* read-only: what would move, take or change something is not there */
+#bmp-root .bmp-panel .bmp-stash-window .bps-take,
+#bmp-root .bmp-panel .bmp-stash-window .bps-drop,
+#bmp-root .bmp-panel .bmp-stash-window .bps-coins-in,
+#bmp-root .bmp-panel .bmp-stash-window .bps-addmember,
+#bmp-root .bmp-panel .bmp-stash-window .bps-ic {
+  display: none !important;
+}
+#bmp-root .bmp-panel .bmp-stash-window .bps-share input {
+  pointer-events: none;
+  border-color: transparent;
+  background: transparent;
+}
+#bmp-root .bmp-panel .bmp-stash-window li.item.bps-item {
+  cursor: default;
+}

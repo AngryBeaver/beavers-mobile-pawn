@@ -74,7 +74,9 @@ https://github.com/user-attachments/assets/3611a07c-2626-4301-a81a-7a68d406cc00
 - **Stash** (with [Beaver's Party Stash](https://github.com/AngryBeaver/beavers-party-stash) 1.1.0 or newer): a tap on
   the *Party Stash* item every member carries opens the party's stash in the same panel, read-only: its coins, its
   items (a tap shows an item's card, a container what is in it) and its last moves. It follows the stash while it is
-  open. Only while you may see the stash (its members own it).
+  open. Only while you may see the stash (its members own it). With Party Stash 1.2.0 or newer it is the stash's own
+  sheet, in its narrow layout, with what other modules mark on its items (the sockets of Beaver's Imbued Gear, the
+  crafted icon of Beaver's Crafting); Take, the shares and dropping are not there.
 - **Move**: swipe sideways to a grid. Double-tap the grid where your character is and keep your finger down on the
   second tap, then drag: you see the path you draw.
 - **Table screen**: a second Foundry login on the shared display shows the map and highlights the path your
